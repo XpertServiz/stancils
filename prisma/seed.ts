@@ -442,12 +442,13 @@ async function main() {
   await db.fixedAsset.create({ data: { name: "Design workstation", cost: P(70000), salvage: P(5000), lifeMonths: 36, purchasedAt: new Date() } });
 
   // ── shipping ──
+  // DECISION: one flat price per option, in US dollars, from the USPS retail list (Notice 123, July 2026) checked 2026-11-29.
+  // Standard assumes a flat parcel up to 8 oz; priority assumes a flat rate envelope. Edit in Admin → Settings.
+  const usd = (n: number) => n / PER_PKR.USD;
   const zones: [string, string[], [string, number, number | null, number, number][]][] = [
-    ["Pakistan", ["PK"], [["Standard (TCS / Leopards)", 250, 5000, 2, 4], ["Express next day", 550, null, 1, 2]]],
-    ["UK & Europe", ["GB", "IE", "DE", "FR", "ES", "IT", "NL", "BE", "AT", "PT", "FI", "GR", "SE", "DK", "PL"], [["International Standard", 3500, 20000, 7, 12], ["DHL Express", 8500, null, 3, 5]]],
-    ["USA & Canada", ["US", "CA"], [["International Standard", 4000, 22000, 8, 14], ["DHL Express", 9000, null, 3, 5]]],
-    ["Gulf", ["AE", "SA", "QA", "KW", "OM", "BH"], [["International Standard", 2500, 15000, 4, 8], ["DHL Express", 6500, null, 2, 4]]],
-    ["Rest of world", ["*"], [["International Standard", 4500, 25000, 8, 16], ["DHL Express", 9500, null, 3, 6]]],
+    ["United States", ["US"], [["USPS Ground Advantage", usd(8.9), usd(50), 2, 5], ["USPS Priority Mail", usd(13.9), null, 1, 3]]],
+    ["Canada", ["CA"], [["USPS First-Class Package International", usd(19.9), usd(100), 7, 21], ["USPS Priority Mail International", usd(32.9), null, 6, 10]]],
+    ["Rest of world", ["*"], [["USPS First-Class Package International", usd(27.9), null, 7, 21], ["USPS Priority Mail International", usd(62.9), null, 6, 10]]],
   ];
   for (const [i, [name, countries, rates]] of zones.entries()) {
     await db.shippingZone.create({
