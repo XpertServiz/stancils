@@ -1,7 +1,9 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-export type CartLine = { variantId?: string; customDesignId?: string; qty: number };
+import { artKey, type ArtSelection } from "@/lib/cyber-art";
+
+export type CartLine = { variantId?: string; customDesignId?: string; art?: ArtSelection; qty: number };
 type Ctx = {
   lines: CartLine[];
   count: number;
@@ -16,7 +18,7 @@ type Ctx = {
 };
 
 const CartCtx = createContext<Ctx | null>(null);
-export const lineKey = (l: CartLine) => (l.variantId ? `v:${l.variantId}` : `d:${l.customDesignId}`);
+export const lineKey = (l: CartLine) => (l.art ? artKey(l.art) : l.variantId ? `v:${l.variantId}` : `d:${l.customDesignId}`);
 const KEY = "cc_cart_v1";
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
@@ -44,14 +46,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const i = prev.findIndex((x) => lineKey(x) === k);
       if (i >= 0) {
         const next = [...prev];
-        next[i] = { ...next[i], qty: Math.min(999, next[i].qty + l.qty) };
+        // an approved quote pays for one garment only
+        next[i] = { ...next[i], qty: next[i].art?.quote ? 1 : Math.min(999, next[i].qty + l.qty) };
         return next;
       }
       return [...prev, l];
     });
     setOpen(true);
   }, []);
-  const setQty = useCallback((key: string, qty: number) => setLines((p) => p.map((l) => (lineKey(l) === key ? { ...l, qty: Math.max(1, Math.min(999, qty)) } : l))), []);
+  const setQty = useCallback((key: string, qty: number) => setLines((p) => p.map((l) => (lineKey(l) === key && !l.art?.quote ? { ...l, qty: Math.max(1, Math.min(999, qty)) } : l))), []);
   const remove = useCallback((key: string) => setLines((p) => p.filter((l) => lineKey(l) !== key)), []);
   const clear = useCallback(() => setLines([]), []);
   // DECISION: lines the server says no longer exist (deleted/inactive products, old ids) are dropped so the badge matches the bag.

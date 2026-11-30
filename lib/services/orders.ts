@@ -8,8 +8,10 @@ import { variantPrice } from "./pricing";
 import { moveVariant, moveMaterial } from "./inventory";
 import { sendOrderEmail } from "../email";
 import { getLiveSales, saleDiscount } from "../sales";
+import { GARMENTS, SIZE_NAMES, artKey, isArtCollection, needsQuote, placeList, type ArtSelection } from "../cyber-art";
+import { checkSelection, getArtConfig, listDesigns, quoteMatches, quoteUsed, readQuote } from "./cyber-art";
 
-export type CartLineInput = { variantId?: string; customDesignId?: string; qty: number };
+export type CartLineInput = { variantId?: string; customDesignId?: string; art?: ArtSelection; qty: number };
 
 export type QuotedLine = {
   key: string;
@@ -17,6 +19,8 @@ export type QuotedLine = {
   customDesignId?: string;
   productId?: string;
   slug?: string;
+  /** SKU suffix etc. for hand-painted artwork lines */
+  art?: boolean;
   name: string;
   variantName: string;
   sku: string;
@@ -78,9 +82,12 @@ export async function quoteCart(input: {
   const variantIds = input.lines.filter((l) => l.variantId).map((l) => l.variantId!);
   const designIds = input.lines.filter((l) => l.customDesignId).map((l) => l.customDesignId!);
   const [variants, designs] = await Promise.all([
-    db.variant.findMany({ where: { id: { in: variantIds } }, include: { product: { include: { images: { orderBy: { sort: "asc" }, take: 1 } } }, prices: true } }),
+    db.variant.findMany({ where: { id: { in: variantIds } }, include: { product: { include: { images: { orderBy: { sort: "asc" }, take: 1 }, collections: { include: { collection: { select: { slug: true, name: true } } } } } }, prices: true } }),
     db.customDesign.findMany({ where: { id: { in: designIds } }, include: { material: true } }),
   ]);
+
+  const hasArt = input.lines.some((l) => l.art);
+  const [artConfig, artDesigns] = hasArt ? await Promise.all([getArtConfig(), listDesigns()]) : [null, []];
 
   const lines: QuotedLine[] = [];
   for (const l of input.lines) {
@@ -89,6 +96,11 @@ export async function quoteCart(input: {
       const v = variants.find((x) => x.id === l.variantId);
       if (!v || !v.active || v.product.status !== "ACTIVE") {
         errors.push("An item in your cart is no longer available and was removed.");
+        continue;
+      }
+      if (v.product.collections.some((c) => isArtCollection(c.collection))) {
+        // artwork is priced by size and placements, so it can't be bought as an ordinary size
+        errors.push(`${v.product.name} is now ordered through the custom artwork steps, so it was removed from your cart.`);
         continue;
       }
       const kind = v.isDigital ? "digital" : KIND_BY_TYPE[v.product.type] ?? "stock";
@@ -102,6 +114,38 @@ export async function quoteCart(input: {
       };
       if (tracks && available !== null && qty > available) line.error = available === 0 ? "Out of stock" : `Only ${available} left`;
       lines.push(line);
+    } else if (l.art && artConfig) {
+      const a = l.art;
+      const ok = checkSelection(a, artDesigns);
+      if (!ok) {
+        errors.push("An artwork in your cart is no longer available and was removed.");
+        continue;
+      }
+      const approved = a.quote ? readQuote(a.quote) : null;
+      let unitBase: bigint;
+      let count = qty;
+      if (a.quote) {
+        if (!approved || !quoteMatches(approved, a, ok.places) || (await quoteUsed(approved.id))) {
+          errors.push("That quote link has expired or was already used, so the artwork was removed from your cart.");
+          continue;
+        }
+        unitBase = BigInt(approved.total);
+        count = 1;
+      } else if (needsQuote(artConfig, a.garment, a.size, ok.places)) {
+        errors.push("This artwork needs a quote before payment, so it was removed from your cart.");
+        continue;
+      } else {
+        unitBase = BigInt(artConfig.sizes[a.size].price!);
+      }
+      // one unit = one garment: price per placement × number of placements (an approved quote is already the total)
+      const price = approved ? convertMinor(unitBase, base, cur, "price") : convertMinor(unitBase, base, cur, "price") * BigInt(ok.places.length);
+      const code = ok.design.code;
+      lines.push({
+        key: artKey(a), art: true, productId: ok.design.id, slug: ok.design.slug, name: `${ok.design.name} (${code}), hand-painted`,
+        variantName: `${SIZE_NAMES[a.size]} · ${GARMENTS[a.garment].name} (you supply it) · ${placeList(a.garment, ok.places)}${approved ? " · approved quote" : ""}`,
+        sku: `ART-${code}-${a.size}-${a.garment.toUpperCase()}-${ok.places.join(".")}${approved ? `-Q${approved.id}` : ""}`,
+        kind: "custom", qty: count, unitPrice: price, total: price * BigInt(count), available: null, image: ok.design.image,
+      });
     } else if (l.customDesignId) {
       const d = designs.find((x) => x.id === l.customDesignId);
       if (!d) continue;

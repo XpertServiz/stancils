@@ -9,10 +9,11 @@ import { createPayPalOrder } from "@/lib/payments/paypal";
 import { orderToken } from "@/lib/tokens";
 import { sendOrderEmail } from "@/lib/email";
 import { db } from "@/lib/db";
+import { ArtLine } from "@/lib/cyber-art-schema";
 
 const Input = z.object({
   idempotencyKey: z.string().min(8).max(80),
-  lines: z.array(z.object({ variantId: z.string().optional(), customDesignId: z.string().optional(), qty: z.number().int().min(1).max(999) })).min(1).max(100),
+  lines: z.array(z.object({ variantId: z.string().optional(), customDesignId: z.string().optional(), art: ArtLine.optional(), qty: z.number().int().min(1).max(999) })).min(1).max(100),
   email: z.string().email(),
   name: z.string().min(2).max(120),
   phone: z.string().max(40).optional(),

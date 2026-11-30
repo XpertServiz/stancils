@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { getMenu, slugify } from "@/lib/storefront";
 import { ShopView } from "@/components/store/ShopView";
 import { COLLECTION_SEO } from "@/lib/seo-copy";
+import { isArtCollection } from "@/lib/cyber-art";
 
 /** Owner-written text wins; otherwise our keyword copy; otherwise the plain name. */
 const own = (v: string | null | undefined, name: string) => (v && v.trim() && v.trim() !== name ? v : null);
@@ -45,6 +46,13 @@ export default async function CollectionPage({ params, searchParams }: P) {
       <nav className="mb-3 text-xs text-ink3" aria-label="Breadcrumb"><Link href="/" className="hover:text-ink">Home</Link> / <Link href="/collections" className="hover:text-ink">Collections</Link> / <span>{c.name}</span></nav>
       <h1 className="text-center font-display text-[32px] font-bold md:text-[40px]">{c.name}</h1>
       {(c.description || COLLECTION_SEO[c.slug]) ? <p className="mx-auto mb-8 mt-3 max-w-3xl text-center text-ink2">{c.description || COLLECTION_SEO[c.slug].intro}</p> : <div className="mb-8" />}
+      {isArtCollection(c) && (
+        <div className="mx-auto mb-8 flex max-w-3xl flex-col items-center gap-3 rounded-2xl bg-stone p-6 text-center text-white">
+          <p className="font-display text-[24px] font-bold text-mustard">Hand-painted on your clothing</p>
+          <p className="text-sm">Pick a design, choose its size, your garment and the placement, and see the price before you pay.</p>
+          <Link href="/custom-art" className="inline-flex h-11 items-center rounded-lg bg-mustard px-6 font-semibold text-stone">Start your order</Link>
+        </div>
+      )}
       <ShopView sp={sp} collection={c.slug} basePath={`/c/${c.slug}`} />
     </div>
   );

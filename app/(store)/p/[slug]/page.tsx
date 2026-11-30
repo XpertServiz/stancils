@@ -6,7 +6,9 @@ import { db } from "@/lib/db";
 import { getActiveCurrency, getCountry, getUnits } from "@/lib/currency";
 import { variantPrice } from "@/lib/services/pricing";
 import { cardInclude, SHOWN, toCard } from "@/lib/catalog";
-import { formatMoney } from "@/lib/money";
+import { isArtCollection } from "@/lib/cyber-art";
+import { getArtConfig } from "@/lib/services/cyber-art";
+import { convertMinor, formatMoney } from "@/lib/money";
 import { getSettings } from "@/lib/settings";
 import { getLiveSales, saleCovers } from "@/lib/sales";
 import { DesignArt } from "@/components/DesignArt";
@@ -34,9 +36,10 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const p = await load((await params).slug);
   if (!p) return {};
   const img = p.images[0]?.url;
+  const art = p.collections.some((c) => isArtCollection(c.collection));
   return {
     title: p.seoTitle?.replace(/ \| .*$/, "") ?? p.name,
-    description: p.seoDesc ?? `${p.name}${p.collections[0] ? ` — ${p.collections[0].collection.name}` : ""}. ${p.shortDesc ? `${p.shortDesc.replace(/\s+/g, " ").slice(0, 90)}. ` : ""}Choose your size. Made to order, shipped from Stencil and Gift Studio.`.slice(0, 160),
+    description: art ? `${p.name}: cybersigilism artwork hand-painted on your own T-shirt, hoodie, shirt or pants. Choose size and placement and see your price.`.slice(0, 160) : p.seoDesc ?? `${p.name}${p.collections[0] ? ` — ${p.collections[0].collection.name}` : ""}. ${p.shortDesc ? `${p.shortDesc.replace(/\s+/g, " ").slice(0, 90)}. ` : ""}Choose your size. Made to order, shipped from Stencil and Gift Studio.`.slice(0, 160),
     alternates: { canonical: `/p/${p.slug}` },
     openGraph: { title: p.name, description: p.shortDesc ?? undefined, images: [img ?? `/og/${p.slug}`] },
     robots: p.status === "ACTIVE" ? undefined : { index: false },
@@ -55,6 +58,10 @@ export default async function ProductPage({ params }: P) {
   const tracked = p.type === "STOCK_PHYSICAL" || p.type === "TOOL";
   const colNames = p.collections.map((c) => c.collection.name);
   const onSale = sales.some((s) => saleCovers(s, colNames));
+  const isArt = p.collections.some((c) => isArtCollection(c.collection));
+  const artConfig = isArt ? await getArtConfig() : null;
+  const artPrices = artConfig ? Object.values(artConfig.sizes).flatMap((s) => (s.price === null ? [] : [s.price])) : [];
+  const artFrom = artPrices.length ? BigInt(Math.min(...artPrices)) : null;
   const variants: BuyVariant[] = p.variants.map((v) => {
     const { price, compareAt } = variantPrice(v, cur, base);
     const available = v.isDigital || !tracked ? null : Math.max(0, v.onHand - v.reserved);
@@ -85,7 +92,7 @@ export default async function ProductPage({ params }: P) {
     image: p.images.length ? p.images.map((i) => abs(i.url)) : [`${site}/og/${p.slug}`],
     brand: { "@type": "Brand", name: settings.business.name },
     ...(p.ratingCount > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: p.ratingAvg.toFixed(1), reviewCount: p.ratingCount } } : {}),
-    offers: p.variants.map((v) => ({
+    offers: isArt ? (artFrom === null ? undefined : { "@type": "Offer", priceCurrency: base.code, price: (Number(artFrom) / 10 ** base.exponent).toFixed(base.exponent), availability: "https://schema.org/InStock", url: `${site}/p/${p.slug}`, seller: { "@type": "Organization", name: settings.business.name } }) : p.variants.map((v) => ({
       "@type": "Offer",
       sku: v.sku,
       priceCurrency: base.code,
@@ -122,15 +129,29 @@ export default async function ProductPage({ params }: P) {
             <h1 className="font-display text-[34px] font-bold leading-[1.05] md:text-[40px]">{p.name}</h1>
             {p.ratingCount > 0 && <a href="#reviews" className="mt-2 flex items-center gap-1 text-sm text-ink2"><Star size={14} className="fill-mustard text-mustard" />{p.ratingAvg.toFixed(1)} · {p.ratingCount} reviews</a>}
           </div>
-          <ProductBuy name={p.name} variants={variants} units={units} whatsapp={settings.business.whatsapp} sale={onSale} />
+          {isArt ? (
+            <div className="space-y-3 rounded-[10px] border border-line bg-s1 p-5">
+              {artFrom !== null && <p className="text-2xl font-bold text-goldink">from {formatMoney(convertMinor(artFrom, base, cur, "price"), cur.code, cur.exponent)} <span className="text-sm font-normal text-ink2">per placement</span></p>}
+              <p className="text-sm text-ink2">Hand-painted, not printed, on clothing you supply. Choose the artwork size, your garment and where it goes.</p>
+              <Link href={`/custom-art?design=${p.slug}`} className="btn btn-primary w-full">Customize this design</Link>
+            </div>
+          ) : (
+            <ProductBuy name={p.name} variants={variants} units={units} whatsapp={settings.business.whatsapp} sale={onSale} />
+          )}
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-ink2">
             <span className="text-mint">✓</span>
             <span>{fastest ? `Delivery to ${country}: ${fastest.minDays}–${fastest.maxDays} days` : "Ships worldwide"}</span>
           </p>
           <div className="text-sm">
-            <details open className={tab}><summary className="cursor-pointer font-bold">Description</summary><div className="mt-3">{p.description ? <Markdown text={p.description} /> : <p className="text-ink2">Reusable stencil, cut from durable material for crisp, repeatable results.</p>}</div></details>
-            <details className={tab}><summary className="cursor-pointer font-bold">Material &amp; Care</summary><p className="mt-3 text-ink2">Cut from flexible reusable mylar. After use, wipe gently with a damp cloth, dry flat and store without bending. Do not soak or scrub.</p></details>
-            <details className={`${tab} border-b`}><summary className="cursor-pointer font-bold">Shipping &amp; Returns</summary><p className="mt-3 text-ink2">Shipping is calculated at checkout. Unused items can be returned within 30 days. If your stencil arrives damaged, we will replace it free. See <Link href="/legal/shipping" className="text-accent underline">shipping details</Link>.</p></details>
+            <details open className={tab}><summary className="cursor-pointer font-bold">Description</summary><div className="mt-3">{p.description ? <Markdown text={p.description} /> : <p className="text-ink2">{isArt ? "A cybersigilism design, painted by hand on your clothing." : "Reusable stencil, cut from durable material for crisp, repeatable results."}</p>}</div></details>
+            {isArt ? (
+              <details className={`${tab} border-b`}><summary className="cursor-pointer font-bold">Your garment &amp; shipping</summary><p className="mt-3 text-ink2">{artConfig!.garmentNote} Shipping, if any, is shown at checkout. See <Link href="/legal/shipping" className="text-accent underline">shipping details</Link>.</p></details>
+            ) : (
+              <>
+                <details className={tab}><summary className="cursor-pointer font-bold">Material &amp; Care</summary><p className="mt-3 text-ink2">Cut from flexible reusable mylar. After use, wipe gently with a damp cloth, dry flat and store without bending. Do not soak or scrub.</p></details>
+                <details className={`${tab} border-b`}><summary className="cursor-pointer font-bold">Shipping &amp; Returns</summary><p className="mt-3 text-ink2">Shipping is calculated at checkout. Unused items can be returned within 30 days. If your stencil arrives damaged, we will replace it free. See <Link href="/legal/shipping" className="text-accent underline">shipping details</Link>.</p></details>
+              </>
+            )}
           </div>
         </div>
       </div>

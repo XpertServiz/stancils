@@ -4,9 +4,10 @@ import { quoteCart } from "@/lib/services/orders";
 import { getActiveCurrency, getCountry } from "@/lib/currency";
 import { quoteToJson } from "@/lib/quote-json";
 import { getCustomer } from "@/lib/auth";
+import { ArtLine } from "@/lib/cyber-art-schema";
 
 const Body = z.object({
-  lines: z.array(z.object({ variantId: z.string().optional(), customDesignId: z.string().optional(), qty: z.number().int().min(1).max(999) })).max(100),
+  lines: z.array(z.object({ variantId: z.string().optional(), customDesignId: z.string().optional(), art: ArtLine.optional(), qty: z.number().int().min(1).max(999) })).max(100),
   discountCode: z.string().max(40).optional().nullable(),
   shippingId: z.string().optional().nullable(),
   country: z.string().length(2).optional(),

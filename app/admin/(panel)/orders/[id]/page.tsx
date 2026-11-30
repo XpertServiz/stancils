@@ -63,7 +63,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                   <tr key={i.id}>
                     <td className="w-14"><div className="art-tile h-12 w-12 rounded-lg p-1 text-accent"><DesignArt svg={i.variant?.product.designSvg ?? i.customDesign?.svg} uid={`ao${i.id}`} /></div></td>
                     <td>
-                      <div className="font-medium">{i.variant ? <Link className="hover:text-accent" href={`/admin/products/${i.variant.productId}`}>{i.name}</Link> : i.name}</div>
+                      <div className="font-medium">{i.variant || i.productId ? <Link className="hover:text-accent" href={`/admin/products/${i.variant?.productId ?? i.productId}`}>{i.name}</Link> : i.name}</div>
                       <div className="font-mono text-xs text-ink3">{i.sku}</div>
                       {i.customDesign && <div className="text-xs text-ink3">{i.customDesign.material.name} · {i.customDesign.islands} islands / {i.customDesign.bridges} bridges · <StatusBadge s={i.customDesign.status} /> {i.customDesign.flags.map((f) => <span key={f} className="badge badge-mustard ml-1">{f}</span>)} <a className="ml-2 text-accent" href={`/admin/export/design/${i.customDesign.id}`}>Cut file (SVG)</a></div>}
                       {i.jobs.length > 0 && <div className="mt-1 flex gap-1">{i.jobs.map((j) => <StatusBadge key={j.id} s={j.status} />)}</div>}

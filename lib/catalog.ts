@@ -3,6 +3,7 @@ import { db } from "./db";
 import { formatMoney, toBaseMinor, type CurrencyInfo } from "./money";
 import { variantPrice } from "./services/pricing";
 import { sizeFieldLabel } from "./sizes";
+import { isArtCollection } from "./cyber-art";
 
 /** The storefront only shows products that have a real photo (like a photo catalogue). Products without one stay in the admin, hidden. */
 export const SHOWN = { status: "ACTIVE", images: { some: {} } } satisfies Prisma.ProductWhereInput;
@@ -10,7 +11,7 @@ export const SHOWN = { status: "ACTIVE", images: { some: {} } } satisfies Prisma
 export const cardInclude = {
   variants: { where: { active: true }, include: { prices: true }, orderBy: { sort: "asc" } },
   images: { orderBy: { sort: "asc" }, take: 2 },
-  collections: { include: { collection: { select: { name: true } } }, take: 1 },
+  collections: { include: { collection: { select: { name: true, slug: true } } } },
 } satisfies Prisma.ProductInclude;
 
 type CardProduct = Prisma.ProductGetPayload<{ include: typeof cardInclude }>;
@@ -42,6 +43,8 @@ export type Card = {
   /** the size dropdown on the card (only when there is more than one size) */
   sizes: { id: string; name: string; price: string }[];
   sizeLabel: string;
+  /** hand-painted artwork design: ordered through /custom-art, not added to the bag from the card */
+  art: boolean;
 };
 
 export function toCard(p: CardProduct, cur: CurrencyInfo, base: CurrencyInfo): Card {
@@ -57,7 +60,9 @@ export function toCard(p: CardProduct, cur: CurrencyInfo, base: CurrencyInfo): C
   const tracked = p.type === "STOCK_PHYSICAL" || p.type === "TOOL";
   const avail = physical.reduce((a, v) => a + Math.max(0, v.onHand - v.reserved), 0);
   const stockLabel = !tracked ? (p.type === "MADE_TO_ORDER" ? "Made to order · ships in 2–3 days" : "Instant download") : avail === 0 ? "Out of stock" : avail <= 5 ? `Only ${avail} left` : "In stock · ships in 24h";
+  const art = p.collections.some((c) => isArtCollection(c.collection));
   return {
+    art,
     id: p.id,
     slug: p.slug,
     name: p.name,
@@ -68,18 +73,18 @@ export function toCard(p: CardProduct, cur: CurrencyInfo, base: CurrencyInfo): C
     off: best?.compareAt && best.compareAt > best.price ? Math.round((1 - Number(best.price) / Number(best.compareAt)) * 100) : 0,
     soldOut: stockLabel === "Out of stock",
     colors: p.layerColors,
-    price: best ? formatMoney(best.price, cur.code, cur.exponent) : "—",
+    price: art ? "Priced by size & placement" : best ? formatMoney(best.price, cur.code, cur.exponent) : "—",
     priceMinor: best ? Number(best.price) : 0,
-    compareAt: best?.compareAt && best.compareAt > best.price ? formatMoney(best.compareAt, cur.code, cur.exponent) : null,
-    from: priced.length > 1,
+    compareAt: !art && best?.compareAt && best.compareAt > best.price ? formatMoney(best.compareAt, cur.code, cur.exponent) : null,
+    from: !art && priced.length > 1,
     badges,
     rating: p.ratingAvg,
     ratingCount: p.ratingCount,
-    defaultVariantId: best?.v.id ?? null,
+    defaultVariantId: art ? null : best?.v.id ?? null,
     stockLabel,
     sub: p.collections[0]?.collection.name ?? "",
     tag: p.featured ? "BESTSELLER" : Date.now() - p.createdAt.getTime() < 21 * 864e5 ? "NEW" : "",
-    sizes: physical.length > 1 ? physical.map((v) => ({ id: v.id, name: v.name, price: formatMoney(variantPrice(v, cur, base).price, cur.code, cur.exponent) })) : [],
+    sizes: !art && physical.length > 1 ? physical.map((v) => ({ id: v.id, name: v.name, price: formatMoney(variantPrice(v, cur, base).price, cur.code, cur.exponent) })) : [],
     sizeLabel: sizeFieldLabel(physical.map((v) => v.name)),
   };
 }

@@ -63,6 +63,9 @@ export function ProductCard({ p, priority = false }: { p: Card; priority?: boole
           </select>
         </div>
       )}
+      {p.art && (
+        <Link href={`/custom-art?design=${p.slug}`} className="self-start rounded-[2px] bg-stone px-5 py-[11px] text-sm font-semibold text-mustard transition hover:brightness-125">Customize</Link>
+      )}
       {vid && !p.soldOut && (
         <button type="button" onClick={() => add({ variantId: vid, qty: 1 })} className="self-start rounded-[2px] bg-stone px-5 py-[11px] text-sm font-semibold text-mustard transition hover:brightness-125">Add to bag</button>
       )}
