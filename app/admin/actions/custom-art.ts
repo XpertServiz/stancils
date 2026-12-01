@@ -27,8 +27,14 @@ export async function saveArtPrices(_: R, fd: FormData): Promise<R> {
     if (price !== null && price <= 0) return { ok: false, msg: `${SIZE_NAMES[k]}: the price must be more than zero.` };
     sizes[k] = { price, guide: String(fd.get(`guide_${k}`) ?? "").replace(/[<>]/g, "").trim().slice(0, 60) || old.sizes[k].guide };
   }
+  const garmentPrices = {} as ArtConfig["garmentPrices"];
+  for (const g of GARMENT_KEYS) {
+    const typed = String(fd.get(`garment_${g}`) ?? "").trim();
+    if (typed && !/^\d+([.,]\d+)?$/.test(typed)) return { ok: false, msg: `${GARMENTS[g].name} (we supply): type a number, or leave it empty for “quote”.` };
+    garmentPrices[g] = typed ? Number(parseMajor(typed.replace(",", "."), base.exponent)) : null;
+  }
   const garmentNote = String(fd.get("garmentNote") ?? "").replace(/[<>]/g, "").trim().slice(0, 400);
-  const next = { ...old, sizes, garmentNote: garmentNote || old.garmentNote };
+  const next = { ...old, sizes, garmentPrices, garmentNote: garmentNote || old.garmentNote };
   await saveArtConfig(next);
   await audit(staff.id, "art.prices", "Setting", "cyberArt", old, next);
   done();
@@ -40,7 +46,7 @@ export async function saveArtLimits(_: R, fd: FormData): Promise<R> {
   const old = await getArtConfig();
   const limits: ArtConfig["limits"] = {};
   for (const g of GARMENT_KEYS) {
-    for (const p of GARMENTS[g].places) {
+    for (const p of GARMENTS[g].places.filter((x) => !x.zone)) {
       const v = String(fd.get(`max_${g}_${p.n}`) ?? "") as ArtSize;
       if (SIZE_KEYS.includes(v) && v !== maxSizeFor({}, g, p)) limits[`${g}:${p.n}`] = v;
     }
@@ -61,7 +67,7 @@ export async function approveArtQuote(_: R, fd: FormData): Promise<R> {
   const { base } = await getCurrencies();
   const total = Number(parseMajor(String(fd.get("total") ?? "").replace(/[^\d.]/g, ""), base.exponent));
   if (!(total > 0)) return { ok: false, msg: "Type the total price for this artwork." };
-  const token = signQuote({ id: inquiry.id.slice(-10), designId: ref.designId, size: ref.size, garment: ref.garment, places: ok.places, total, exp: Date.now() + 30 * 86400_000 });
+  const token = signQuote({ id: inquiry.id.slice(-10), designId: ref.designId, size: ref.size, garment: ref.garment, places: ok.places, supply: ref.supply, color: ref.color, upload: ref.upload, total, exp: Date.now() + 30 * 86400_000 });
   const link = `${(process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "")}/custom-art/quote?t=${token}`;
   await db.inquiry.update({ where: { id: inquiry.id }, data: { status: "in_progress", notes: link } });
   await audit(staff.id, "art.quote", "Inquiry", inquiry.id, null, { total });

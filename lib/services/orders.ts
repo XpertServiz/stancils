@@ -8,7 +8,7 @@ import { variantPrice } from "./pricing";
 import { moveVariant, moveMaterial } from "./inventory";
 import { sendOrderEmail } from "../email";
 import { getLiveSales, saleDiscount } from "../sales";
-import { GARMENTS, SIZE_NAMES, artKey, isArtCollection, needsQuote, placeList, type ArtSelection } from "../cyber-art";
+import { GARMENTS, SIZE_NAMES, artKey, isArtCollection, needsQuote, placeList, supplyOf, supplyText, type ArtSelection } from "../cyber-art";
 import { checkSelection, getArtConfig, listDesigns, quoteMatches, quoteUsed, readQuote } from "./cyber-art";
 
 export type CartLineInput = { variantId?: string; customDesignId?: string; art?: ArtSelection; qty: number };
@@ -21,6 +21,8 @@ export type QuotedLine = {
   slug?: string;
   /** SKU suffix etc. for hand-painted artwork lines */
   art?: boolean;
+  /** customer's own uploaded picture for this line */
+  artUpload?: string;
   name: string;
   variantName: string;
   sku: string;
@@ -131,19 +133,20 @@ export async function quoteCart(input: {
         }
         unitBase = BigInt(approved.total);
         count = 1;
-      } else if (needsQuote(artConfig, a.garment, a.size, ok.places)) {
+      } else if (needsQuote(artConfig, a.garment, a.size, ok.places, supplyOf(a))) {
         errors.push("This artwork needs a quote before payment, so it was removed from your cart.");
         continue;
       } else {
         unitBase = BigInt(artConfig.sizes[a.size].price!);
       }
       // one unit = one garment: price per placement × number of placements (an approved quote is already the total)
-      const price = approved ? convertMinor(unitBase, base, cur, "price") : convertMinor(unitBase, base, cur, "price") * BigInt(ok.places.length);
+      const garmentFee = !approved && supplyOf(a) === "studio" ? BigInt(artConfig.garmentPrices[a.garment]!) : 0n;
+      const price = approved ? convertMinor(unitBase, base, cur, "price") : convertMinor(unitBase * BigInt(ok.places.length) + garmentFee, base, cur, "price");
       const code = ok.design.code;
       lines.push({
-        key: artKey(a), art: true, productId: ok.design.id, slug: ok.design.slug, name: `${ok.design.name} (${code}), hand-painted`,
-        variantName: `${SIZE_NAMES[a.size]} · ${GARMENTS[a.garment].name} (you supply it) · ${placeList(a.garment, ok.places)}${approved ? " · approved quote" : ""}`,
-        sku: `ART-${code}-${a.size}-${a.garment.toUpperCase()}-${ok.places.join(".")}${approved ? `-Q${approved.id}` : ""}`,
+        key: artKey(a), art: true, artUpload: a.upload, productId: a.upload ? undefined : ok.design.id, slug: a.upload ? undefined : ok.design.slug, name: `${ok.design.name} (${code}), hand-painted`,
+        variantName: `${SIZE_NAMES[a.size]} · ${GARMENTS[a.garment].name} (${supplyText(a)}) · ${placeList(a.garment, ok.places)}${approved ? " · approved quote" : ""}`,
+        sku: `ART-${code}-${a.size}-${a.garment.toUpperCase()}-${ok.places.join(".")}${supplyOf(a) === "studio" ? `-G${(a.color ?? "").slice(0, 2).toUpperCase()}` : ""}${approved ? `-Q${approved.id}` : ""}`,
         kind: "custom", qty: count, unitPrice: price, total: price * BigInt(count), available: null, image: ok.design.image,
       });
     } else if (l.customDesignId) {
@@ -307,7 +310,7 @@ export async function placeOrder(input: PlaceOrderInput) {
         paymentMethod: input.paymentMethod,
         shippingMethod: q.needsShipping ? shippingName : "Digital delivery",
         discountCode: q.discountLabel,
-        notes: input.notes,
+        notes: [input.notes, ...q.lines.filter((l) => l.artUpload).map((l) => `Customer artwork (${l.sku}): ${l.artUpload}`)].filter(Boolean).join(" | ") || input.notes,
         expiresAt,
         items: {
           create: q.lines.map((l) => ({

@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { db } from "../db";
 import { clearMemo, memo } from "../memo";
-import { ART_DEFAULTS, GARMENT_KEYS, SIZE_KEYS, cleanPlaces, type ArtConfig, type ArtSelection } from "../cyber-art";
+import { ART_DEFAULTS, GARMENT_COLORS, GARMENT_KEYS, SIZE_KEYS, UPLOAD_ID, cleanPlaces, supplyOf, type ArtConfig, type ArtSelection } from "../cyber-art";
 
 const CONFIG_KEY = "cyberArt";
 const CODES_KEY = "cyberArtCodes";
@@ -13,6 +13,7 @@ export async function getArtConfig(): Promise<ArtConfig> {
     sizes: Object.fromEntries(SIZE_KEYS.map((k) => [k, { ...ART_DEFAULTS.sizes[k], ...v.sizes?.[k] }])) as ArtConfig["sizes"],
     limits: v.limits ?? {},
     garmentNote: v.garmentNote || ART_DEFAULTS.garmentNote,
+    garmentPrices: { ...ART_DEFAULTS.garmentPrices, ...v.garmentPrices },
   };
 }
 
@@ -64,10 +65,27 @@ async function codesFor(ids: string[]): Promise<Record<string, string>> {
 }
 
 /** Checks an untrusted selection: known design, size and garment, at least one placement that exists on the garment. */
+/** Only pictures stored by our own upload code count as customer artwork. */
+const trustedUpload = (u: string) => {
+  if (u.startsWith("/uploads/")) return !u.includes("..");
+  try {
+    const h = new URL(u);
+    return h.protocol === "https:" && (h.hostname === "utfs.io" || h.hostname.endsWith(".ufs.sh") || h.hostname.endsWith(".utfs.io"));
+  } catch {
+    return false;
+  }
+};
+
 export function checkSelection(a: ArtSelection, designs: ArtDesign[]) {
-  const design = designs.find((d) => d.id === a.designId);
+  let design: ArtDesign | undefined;
+  if (a.designId === UPLOAD_ID) {
+    // DECISION: a customer's own picture is allowed up to Large (no X-Large) and is ordered like a design.
+    if (!a.upload || !trustedUpload(a.upload) || a.size === "XL") return null;
+    design = { id: UPLOAD_ID, slug: "", name: "Your own artwork", code: "UPLOAD", image: a.upload };
+  } else design = designs.find((d) => d.id === a.designId);
   if (!design) return null;
   if (!SIZE_KEYS.includes(a.size) || !GARMENT_KEYS.includes(a.garment)) return null;
+  if (supplyOf(a) === "studio" && !GARMENT_COLORS.includes(a.color as never)) return null;
   const places = cleanPlaces(a.garment, a.places ?? []);
   return places.length ? { design, places } : null;
 }
@@ -75,7 +93,7 @@ export function checkSelection(a: ArtSelection, designs: ArtDesign[]) {
 // ───────────── approved quotes ─────────────
 
 /** What the owner approved: this exact selection, at this total (base minor units), until `exp`. */
-export type ArtQuote = { id: string; designId: string; size: ArtSelection["size"]; garment: ArtSelection["garment"]; places: number[]; total: number; exp: number };
+export type ArtQuote = { id: string; designId: string; size: ArtSelection["size"]; garment: ArtSelection["garment"]; places: number[]; supply?: ArtSelection["supply"]; color?: ArtSelection["color"]; upload?: string; total: number; exp: number };
 
 function secret() {
   const s = process.env.AUTH_SECRET;
@@ -106,7 +124,8 @@ export function readQuote(token: string | undefined | null): ArtQuote | null {
 }
 
 export const quoteMatches = (q: ArtQuote, a: ArtSelection, places: number[]) =>
-  q.designId === a.designId && q.size === a.size && q.garment === a.garment && q.places.join(".") === places.join(".");
+  q.designId === a.designId && q.size === a.size && q.garment === a.garment && q.places.join(".") === places.join(".") &&
+  supplyOf(q) === supplyOf(a) && (supplyOf(q) === "self" || q.color === a.color) && (q.upload ?? "") === (a.upload ?? "");
 
 /** An approved quote pays for one order. Unpaid, abandoned checkouts don't use it up. */
 export async function quoteUsed(id: string) {
@@ -120,14 +139,14 @@ export async function quoteUsed(id: string) {
 // ───────────── quote requests (kept in the inbox) ─────────────
 
 const REF = "Request ref: ";
-export const encodeRef = (a: ArtSelection) => REF + Buffer.from(JSON.stringify([a.designId, a.size, a.garment, a.places])).toString("base64url");
+export const encodeRef = (a: ArtSelection) => REF + Buffer.from(JSON.stringify([a.designId, a.size, a.garment, a.places, a.supply ?? "self", a.color ?? null, a.upload ?? null])).toString("base64url");
 
 export function decodeRef(message: string): ArtSelection | null {
   const i = message.lastIndexOf(REF); // ours is appended after anything the customer typed
   if (i < 0) return null;
   try {
-    const [designId, size, garment, places] = JSON.parse(Buffer.from(message.slice(i + REF.length).trim(), "base64url").toString());
-    return { designId, size, garment, places };
+    const [designId, size, garment, places, supply, color, upload] = JSON.parse(Buffer.from(message.slice(i + REF.length).trim(), "base64url").toString());
+    return { designId, size, garment, places, supply: supply ?? "self", color: color ?? undefined, upload: upload ?? undefined };
   } catch {
     return null;
   }

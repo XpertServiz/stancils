@@ -12,8 +12,11 @@ export const GARMENT_KEYS = ["tshirt", "hoodie", "shirt", "pants"] as const;
 export type Garment = (typeof GARMENT_KEYS)[number];
 
 /** x/y are positions on the garment drawing; "right" and "left" are the wearer's. `max` is the default largest size that fits. */
-export type Place = { n: number; label: string; view: "front" | "back"; x: number; y: number; max: ArtSize };
+export type Place = { n: number; label: string; view: "front" | "back"; x: number; y: number; max: ArtSize; /** a big area used by Large and X-Large artwork */ zone?: boolean };
 const at = (n: number, label: string, view: Place["view"], x: number, y: number, max: ArtSize): Place => ({ n, label, view, x, y, max });
+// DECISION: Large and X-Large artwork covers most of a garment, so those sizes use these six big zones instead of the
+// numbered spots (front, back, both sides, both arms), and Small/Medium use only the numbered spots.
+const zone = (n: number, label: string, view: Place["view"], x: number, y: number): Place => ({ n, label, view, x, y, max: "XL", zone: true });
 
 // DECISION: the workflow asks for unsuitable size/placement pairs to be reviewed but gives no limits, so these
 // are starting values; the owner changes them in Admin → Website → Custom art.
@@ -28,6 +31,12 @@ const top = (y: { chest: number; center: number; low: number; sleeve: number; sx
   at(8, "Upper back", "back", 197, y.back[0], "L"),
   at(9, "Center back", "back", 197, y.back[1], "L"),
   at(10, "Lower back", "back", 197, y.back[2], "L"),
+  zone(101, "Front", "front", 197, y.center),
+  zone(102, "Back", "back", 197, y.back[1]),
+  zone(103, "Right side", "front", 153, y.center),
+  zone(104, "Left side", "front", 241, y.center),
+  zone(105, "Right arm", "front", y.sx[0], y.sleeve),
+  zone(106, "Left arm", "front", y.sx[1], y.sleeve),
 ];
 
 export const GARMENTS: Record<Garment, { name: string; viewBox: string; places: Place[] }> = {
@@ -46,6 +55,8 @@ export const GARMENTS: Record<Garment, { name: string; viewBox: string; places: 
       at(7, "Left back pocket", "back", 165, 829, "S"), at(8, "Right back pocket", "back", 230, 829, "S"),
       at(9, "Left back leg", "back", 165, 926, "L"), at(10, "Right back leg", "back", 230, 926, "L"),
       at(11, "Left back lower leg", "back", 165, 1000, "M"), at(12, "Right back lower leg", "back", 230, 1000, "M"),
+      zone(101, "Front", "front", 197, 900), zone(102, "Back", "back", 197, 900),
+      zone(103, "Right side", "front", 148, 940), zone(104, "Left side", "front", 246, 940),
     ],
   },
 };
@@ -56,6 +67,8 @@ export type ArtConfig = {
   /** owner overrides of the largest size per placement, keyed "tshirt:4" */
   limits: Record<string, ArtSize>;
   garmentNote: string;
+  /** price of a garment WE supply, per garment, base-currency minor units; null = needs a quote */
+  garmentPrices: Record<Garment, number | null>;
 };
 
 export const ART_DEFAULTS: ArtConfig = {
@@ -66,32 +79,63 @@ export const ART_DEFAULTS: ArtConfig = {
     XL: { price: null, guide: "Over 14 inches" },
   },
   limits: {},
-  garmentNote: "You supply the garment. After you order, we contact you to confirm it is suitable and tell you where to send it.",
+  garmentNote: "Supply your own garment, or let us supply one. Either way we confirm it is suitable before painting starts.",
+  garmentPrices: { tshirt: null, hoodie: null, shirt: null, pants: null },
 };
 
-export type ArtSelection = { designId: string; size: ArtSize; garment: Garment; places: number[]; /** signed token for an approved quote */ quote?: string };
+export const SUPPLY_KEYS = ["self", "studio"] as const;
+export type Supply = (typeof SUPPLY_KEYS)[number];
+/** Colours of a garment we supply. */
+export const GARMENT_COLORS = ["Black", "White", "Blue", "Red"] as const;
+export type GarmentColor = (typeof GARMENT_COLORS)[number];
+
+/** The customer's own picture instead of a catalogue design. */
+export const UPLOAD_ID = "upload";
+export const UPLOAD_MIN_PX = 1200;
+
+export type ArtSelection = {
+  /** a design id, or UPLOAD_ID when the customer sends their own picture */
+  designId: string;
+  size: ArtSize;
+  garment: Garment;
+  places: number[];
+  /** who provides the garment; older carts have none and mean "self" */
+  supply?: Supply;
+  /** colour of the garment when we supply it */
+  color?: GarmentColor;
+  /** URL of the customer's uploaded picture (only with UPLOAD_ID) */
+  upload?: string;
+  /** signed token for an approved quote */
+  quote?: string;
+};
+
+export const supplyOf = (a: Pick<ArtSelection, "supply">): Supply => a.supply ?? "self";
+export const isZone = (g: Garment, n: number) => Boolean(GARMENTS[g].places.find((p) => p.n === n)?.zone);
+/** Places offered at a size: big zones for Large/X-Large, numbered spots for Small/Medium. */
+export const placesFor = (g: Garment, size: ArtSize | "") => GARMENTS[g].places.filter((p) => (size === "L" || size === "XL" ? p.zone : !p.zone));
+export const supplyText = (a: Pick<ArtSelection, "supply" | "color">) => (supplyOf(a) === "studio" ? `we supply it${a.color ? `, ${a.color}` : ""}` : "you supply it");
 
 export const maxSizeFor = (limits: ArtConfig["limits"], g: Garment, p: Place): ArtSize => limits[`${g}:${p.n}`] ?? p.max;
 
 /** Sorted, de-duplicated placement numbers that exist on this garment. */
 export const cleanPlaces = (g: Garment, places: number[]) => [...new Set(places)].filter((n) => GARMENTS[g].places.some((p) => p.n === n)).sort((a, b) => a - b);
 
-/** Selected placements that are too small for the chosen size. X-Large is judged by the quote, not by this list. */
+/** Selected placements that don't suit the chosen size (a zone with a small size, a numbered spot with a big one, or a spot that is too small). */
 export function unsuitable(limits: ArtConfig["limits"], g: Garment, size: ArtSize, places: number[]): Place[] {
-  if (size === "XL") return [];
-  return GARMENTS[g].places.filter((p) => places.includes(p.n) && rank(size) > rank(maxSizeFor(limits, g, p)));
+  const big = size === "L" || size === "XL";
+  return GARMENTS[g].places.filter((p) => places.includes(p.n) && (p.zone ? !big : big || rank(size) > rank(maxSizeFor(limits, g, p))));
 }
 
 /** True when the price can't be calculated online and a quote must be approved before payment. */
-export const needsQuote = (cfg: Pick<ArtConfig, "sizes" | "limits">, g: Garment, size: ArtSize, places: number[]) =>
-  cfg.sizes[size].price === null || unsuitable(cfg.limits, g, size, places).length > 0;
+export const needsQuote = (cfg: Pick<ArtConfig, "sizes" | "limits" | "garmentPrices">, g: Garment, size: ArtSize, places: number[], supply: Supply = "self") =>
+  cfg.sizes[size].price === null || unsuitable(cfg.limits, g, size, places).length > 0 || (supply === "studio" && cfg.garmentPrices[g] === null);
 
 export const placeList = (g: Garment, places: number[]) =>
   cleanPlaces(g, places).map((n) => `${n} ${GARMENTS[g].places.find((p) => p.n === n)!.label}`).join(", ");
 
 /** Cart line identity — the browser and the server must build the same key. */
 export const artKey = (a: ArtSelection) =>
-  `a:${a.designId}:${a.size}:${a.garment}:${[...new Set(a.places)].sort((x, y) => x - y).join(".")}${a.quote ? `:${a.quote.slice(-12)}` : ""}`;
+  `a:${a.designId}${a.upload ? `@${a.upload.slice(-24)}` : ""}:${a.size}:${a.garment}:${[...new Set(a.places)].sort((x, y) => x - y).join(".")}:${supplyOf(a)}${supplyOf(a) === "studio" ? a.color ?? "" : ""}${a.quote ? `:${a.quote.slice(-12)}` : ""}`;
 
 /** Which collections hold the artwork designs (and so use this order process). */
 export const isArtCollection = (c: { slug: string; name: string }) => /cyber|sigil/i.test(`${c.slug} ${c.name}`);

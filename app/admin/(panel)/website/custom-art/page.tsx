@@ -70,6 +70,17 @@ export default async function CustomArtAdmin() {
             ))}
           </div>
           <p className="text-xs text-ink3">Leave a price empty to make that size “custom quote”.</p>
+          <h3 className="mt-4 font-bold">Garment we supply (added once per garment)</h3>
+          <div className="space-y-2">
+            {GARMENT_KEYS.map((g) => (
+              <div key={g} className="flex flex-wrap items-center gap-2">
+                <b className="w-20 text-sm">{GARMENTS[g].name}</b>
+                <span className="text-xs text-ink3">{base.code}</span>
+                <input name={`garment_${g}`} inputMode="decimal" defaultValue={cfg.garmentPrices[g] === null ? "" : majorString(BigInt(cfg.garmentPrices[g]!), base.exponent)} placeholder="Quote" aria-label={`${GARMENTS[g].name} price when we supply it`} className="input !w-32 !py-1.5" />
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-ink3">Customers can ask us to supply a Black, White, Blue or Red garment. Leave a price empty and those orders need a quote first.</p>
           <label className="block"><span className="mb-1 block text-sm font-semibold">Message about the customer’s garment (shown at step 3)</span><textarea name="garmentNote" rows={2} maxLength={400} defaultValue={cfg.garmentNote} className="textarea" /></label>
           <button className="btn btn-primary btn-sm">Save prices</button>
         </ActionForm>
@@ -77,13 +88,13 @@ export default async function CustomArtAdmin() {
 
       <Panel title="Largest size that fits each placement">
         <ActionForm action={saveArtLimits}>
-          <p className="text-sm text-ink2">A bigger size than this is sent to you for review before the customer can pay.</p>
+          <p className="text-sm text-ink2">A bigger size than this is sent to you for review before the customer can pay. Large and X-Large artwork uses the big zones (front, back, sides, arms) instead of these spots.</p>
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
             {GARMENT_KEYS.map((g) => (
               <div key={g}>
                 <h3 className="mb-2 font-bold">{GARMENTS[g].name}</h3>
                 <div className="space-y-1">
-                  {GARMENTS[g].places.map((p) => (
+                  {GARMENTS[g].places.filter((p) => !p.zone).map((p) => (
                     <label key={p.n} className="flex items-center justify-between gap-2 text-sm">
                       <span>{p.n}. {p.label}</span>
                       <select name={`max_${g}_${p.n}`} defaultValue={maxSizeFor(cfg.limits, g, p)} className="select !w-28 !py-1">{SIZE_KEYS.map((k) => <option key={k} value={k}>{SIZE_NAMES[k]}</option>)}</select>

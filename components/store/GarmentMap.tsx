@@ -1,4 +1,4 @@
-import { GARMENTS, type Garment } from "@/lib/cyber-art";
+import { GARMENTS, placesFor, type ArtSize, type Garment } from "@/lib/cyber-art";
 
 /** Flat drawings of each garment (front and back), matching the owner's placement maps. */
 const TEE = "118,384 157,369 178,381 216,381 238,369 277,384 302,436 262,453 249,423 249,588 146,588 146,423 132,453 93,436";
@@ -38,7 +38,7 @@ function Drawing({ g, view }: { g: Garment; view: "front" | "back" }) {
   );
 }
 
-export function GarmentMap({ garment, selected, flagged, onToggle }: { garment: Garment; selected: number[]; flagged: number[]; onToggle: (n: number) => void }) {
+export function GarmentMap({ garment, size, selected, flagged, onToggle }: { garment: Garment; size: ArtSize | ""; selected: number[]; flagged: number[]; onToggle: (n: number) => void }) {
   const g = GARMENTS[garment];
   return (
     <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2 sm:gap-4">
@@ -46,7 +46,7 @@ export function GarmentMap({ garment, selected, flagged, onToggle }: { garment: 
         <figure key={view} className="rounded-xl border border-line bg-white p-2">
           <svg viewBox={g.viewBox} className="h-auto w-full" role="group" aria-label={`${g.name}, ${view} view`} strokeWidth={1}>
             <Drawing g={garment} view={view} />
-            {g.places.filter((p) => p.view === view).map((p) => {
+            {placesFor(garment, size).filter((p) => p.view === view).map((p) => {
               const on = selected.includes(p.n);
               const bad = flagged.includes(p.n);
               return (
@@ -58,7 +58,7 @@ export function GarmentMap({ garment, selected, flagged, onToggle }: { garment: 
                 >
                   <circle cx={p.x} cy={p.y} r={13} className="fill-transparent stroke-transparent group-focus-visible:stroke-[#1d2b25]" />
                   <circle cx={p.x} cy={p.y} r={10.5} strokeWidth={2} className={`transition ${bad ? "fill-[#b3382c] stroke-[#b3382c]" : on ? "fill-[#c9a24b] stroke-[#10231c]" : "fill-[#1f4a3c] stroke-white group-hover:fill-[#2f6a56]"}`} />
-                  <text x={p.x} y={p.y + 3.4} textAnchor="middle" className={`pointer-events-none select-none text-[10px] font-bold ${on && !bad ? "fill-[#10231c]" : "fill-white"}`}>{p.n}</text>
+                  <text x={p.x} y={p.y + 3.4} textAnchor="middle" className={`pointer-events-none select-none ${p.n > 99 ? "text-[7px]" : "text-[10px]"} font-bold ${on && !bad ? "fill-[#10231c]" : "fill-white"}`}>{p.n > 99 ? p.n - 100 : p.n}</text>
                 </g>
               );
             })}
