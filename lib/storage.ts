@@ -25,3 +25,22 @@ export async function saveUpload(file: File): Promise<string> {
   await writeFile(path.join(dir, name), Buffer.from(await file.arrayBuffer()));
   return `/uploads/${name}`;
 }
+
+/** Remove a file saved by saveUpload (UploadThing, or the local dev folder). Returns true when it is gone. */
+export async function deleteUpload(url: string): Promise<boolean> {
+  try {
+    if (url.startsWith("/uploads/")) {
+      const { unlink } = await import("fs/promises");
+      await unlink(path.join(process.cwd(), "public", "uploads", path.basename(url)));
+      return true;
+    }
+    if (!process.env.UPLOADTHING_TOKEN) return false;
+    const key = new URL(url).pathname.split("/").filter(Boolean).pop();
+    if (!key) return false;
+    const { UTApi } = await import("uploadthing/server");
+    const res = await new UTApi().deleteFiles(key);
+    return Boolean(res.success);
+  } catch {
+    return false;
+  }
+}

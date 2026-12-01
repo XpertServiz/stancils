@@ -8,6 +8,7 @@ import { variantPrice } from "./pricing";
 import { moveVariant, moveMaterial } from "./inventory";
 import { sendOrderEmail } from "../email";
 import { getLiveSales, saleDiscount } from "../sales";
+import { deleteUpload } from "../storage";
 import { GARMENTS, SIZE_NAMES, artKey, isArtCollection, needsQuote, placeList, supplyOf, supplyText, type ArtSelection } from "../cyber-art";
 import { checkSelection, getArtConfig, listDesigns, quoteMatches, quoteUsed, readQuote } from "./cyber-art";
 
@@ -460,6 +461,7 @@ export async function setOrderStatus(orderId: string, status: OrderStatus, note:
     data: { status, ...extra, events: { create: { status, note: note || (extra.trackingNumber ? `${extra.carrier ?? "Carrier"} tracking ${extra.trackingNumber}` : undefined), byId } } },
   });
   if (status === "SHIPPED" || status === "DELIVERED") await sendOrderEmail(orderId, status.toLowerCase() as "shipped").catch(() => {});
+  if (status === "DELIVERED") await removeCustomerArtwork(orderId).catch(() => {});
   return updated;
 }
 
@@ -573,4 +575,19 @@ export async function advanceProductionJob(jobId: string, status: string, byId: 
     }
     return updated;
   });
+}
+
+/**
+ * DECISION: a customer's own artwork picture is deleted from storage once the order is delivered (shipped and
+ * complete), and the order note is changed so staff can see it is gone. Pictures from orders that never ship stay.
+ */
+export async function removeCustomerArtwork(orderId: string) {
+  const order = await db.order.findUnique({ where: { id: orderId }, select: { notes: true } });
+  if (!order?.notes || !order.notes.includes("Customer artwork (")) return;
+  const parts = await Promise.all(order.notes.split(" | ").map(async (part) => {
+    const m = part.match(/^Customer artwork \((.+?)\): (\S+)$/);
+    if (!m) return part;
+    return (await deleteUpload(m[2])) ? `Customer artwork (${m[1]}): removed after delivery` : part;
+  }));
+  await db.order.update({ where: { id: orderId }, data: { notes: parts.join(" | ") } });
 }
