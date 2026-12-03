@@ -59,6 +59,11 @@ export default async function ProductPage({ params }: P) {
   const colNames = p.collections.map((c) => c.collection.name);
   const onSale = sales.some((s) => saleCovers(s, colNames));
   const isArt = p.collections.some((c) => isArtCollection(c.collection));
+  // DECISION: products in a Custom T-Shirts collection are ordered with the artwork steps and the customer's own picture.
+  const isTee = !isArt && p.collections.some((c) => /t-?shirt|tee/i.test(`${c.collection.slug} ${c.collection.name}`));
+  const teeConfig = isTee ? await getArtConfig() : null;
+  const teePrices = teeConfig ? Object.entries(teeConfig.sizes).flatMap(([k, s]) => (s.price === null || k === "XL" ? [] : [s.price])) : [];
+  const artFromTee = teePrices.length ? BigInt(Math.min(...teePrices)) : null;
   const artConfig = isArt ? await getArtConfig() : null;
   const artPrices = artConfig ? Object.values(artConfig.sizes).flatMap((s) => (s.price === null ? [] : [s.price])) : [];
   const artFrom = artPrices.length ? BigInt(Math.min(...artPrices)) : null;
@@ -129,7 +134,13 @@ export default async function ProductPage({ params }: P) {
             <h1 className="font-display text-[34px] font-bold leading-[1.05] md:text-[40px]">{p.name}</h1>
             {p.ratingCount > 0 && <a href="#reviews" className="mt-2 flex items-center gap-1 text-sm text-ink2"><Star size={14} className="fill-mustard text-mustard" />{p.ratingAvg.toFixed(1)} · {p.ratingCount} reviews</a>}
           </div>
-          {isArt ? (
+          {isTee ? (
+            <div className="space-y-3 rounded-[10px] border border-line bg-s1 p-5">
+              {artFromTee !== null && <p className="text-2xl font-bold text-goldink">from {formatMoney(convertMinor(artFromTee, base, cur, "price"), cur.code, cur.exponent)} <span className="text-sm font-normal text-ink2">per placement</span></p>}
+              <p className="text-sm text-ink2">Upload your own high-resolution picture, then choose the artwork size, your garment (yours or ours, in Black, White, Blue or Red) and where it goes.</p>
+              <Link href="/custom-art?upload=1" className="btn btn-primary w-full">Upload your picture and customize</Link>
+            </div>
+          ) : isArt ? (
             <div className="space-y-3 rounded-[10px] border border-line bg-s1 p-5">
               {artFrom !== null && <p className="text-2xl font-bold text-goldink">from {formatMoney(convertMinor(artFrom, base, cur, "price"), cur.code, cur.exponent)} <span className="text-sm font-normal text-ink2">per placement</span></p>}
               <p className="text-sm text-ink2">Hand-painted, not printed, on clothing you supply. Choose the artwork size, your garment and where it goes.</p>

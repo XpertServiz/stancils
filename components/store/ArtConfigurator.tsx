@@ -27,7 +27,7 @@ function Step({ n, title, hint, children }: { n: number; title: string; hint?: s
 const dn = (n: number) => (n > 99 ? n - 100 : n);
 const pick = (on: boolean) => `rounded-xl border-2 p-3 text-left transition ${on ? "border-stone bg-mustard/15" : "border-line hover:border-ink3"}`;
 
-export function ArtConfigurator({ designs, config, prices, garmentPrices, currency, initialDesign }: {
+export function ArtConfigurator({ designs, config, prices, garmentPrices, currency, initialDesign, initialMode = "design" }: {
   designs: Design[];
   config: ArtConfig;
   /** price per placement in the shopper's currency (minor units); null = custom quote */
@@ -36,6 +36,7 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
   garmentPrices: Record<Garment, number | null>;
   currency: { code: string; exponent: number };
   initialDesign?: string;
+  initialMode?: "design" | "upload";
 }) {
   const { add } = useCart();
   const [designId, setDesignId] = useState(designs.find((d) => d.slug === initialDesign)?.id ?? "");
@@ -44,7 +45,7 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
   const [places, setPlaces] = useState<number[]>([]);
   const [supply, setSupply] = useState<Supply | "">("");
   const [color, setColor] = useState<GarmentColor | "">("");
-  const [mode, setMode] = useState<"design" | "upload">("design");
+  const [mode, setMode] = useState<"design" | "upload">(initialMode);
   const [upload, setUpload] = useState<{ url: string; name: string } | null>(null);
   const [rights, setRights] = useState(false);
   const [uploadMsg, setUploadMsg] = useState("");
