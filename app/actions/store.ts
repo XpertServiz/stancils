@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { sendBusinessApplicationEmails, sendInquiryEmails, sendReviewNoticeEmail } from "@/lib/email";
 import { checkPassword, endCustomerSession, getCustomer, hashPassword, startCustomerSession } from "@/lib/auth";
 
 type R = { ok: boolean; msg: string } | null;
@@ -29,6 +30,7 @@ export async function submitInquiry(_: R, fd: FormData): Promise<R> {
   const { website: _w, ...data } = parsed.data;
   void _w;
   await db.inquiry.create({ data });
+  await sendInquiryEmails({ kind: data.kind ?? "contact", name: data.name, email: data.email, phone: data.phone, subject: data.subject, message: data.message });
   await db.alert.create({ data: { type: "inquiry", message: `New ${data.kind} inquiry from ${data.name}`, link: "/admin/inbox" } });
   return { ok: true, msg: "Thanks! We'll reply within one business day." };
 }
@@ -66,6 +68,7 @@ export async function submitReview(_: R, fd: FormData): Promise<R> {
     data: { name: d.name, email, rating: d.rating, title: d.title, body: d.body, productId: d.productId || null, orderId, verified, status: "pending" },
   });
   await db.alert.create({ data: { type: "review", severity: d.rating <= 3 ? "warning" : "info", message: `New ${d.rating}★ review from ${d.name} — waiting for your approval${flagged ? " (flagged)" : ""}`, link: "/admin/reviews" } });
+  await sendReviewNoticeEmail({ name: d.name, email, rating: d.rating, title: d.title, body: d.body, flagged });
   return { ok: true, msg: "Thank you! Your review has been sent. It will appear on our website once we approve it." };
 }
 
@@ -113,6 +116,7 @@ export async function applyBusiness(_: R, fd: FormData): Promise<R> {
     update: { company, country: String(fd.get("country") ?? ""), taxId: String(fd.get("taxId") ?? "") || null, notes: String(fd.get("notes") ?? "") || null, status: "pending" },
   });
   await db.alert.create({ data: { type: "b2b", message: `Business account application: ${company}`, link: "/admin/b2b" } });
+  await sendBusinessApplicationEmails({ name: customer.name ?? company, email: customer.email, company, country: String(fd.get("country") ?? ""), taxId: String(fd.get("taxId") ?? "") || null, notes: String(fd.get("notes") ?? "") || null });
   return { ok: true, msg: "Application received — we'll review it within one business day." };
 }
 

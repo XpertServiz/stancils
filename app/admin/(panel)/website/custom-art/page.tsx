@@ -46,7 +46,7 @@ export default async function CustomArtAdmin() {
                   {link && (
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <input readOnly value={link} aria-label="Payment link" className="input min-w-0 flex-1 !py-1.5 font-mono text-xs" />
-                      <a href={mail} className="btn btn-soft btn-sm">Email to customer</a>
+                      <a href={mail} className="btn btn-soft btn-sm">Email again</a>
                     </div>
                   )}
                 </div>

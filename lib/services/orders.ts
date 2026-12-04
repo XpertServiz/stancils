@@ -466,6 +466,13 @@ export async function setOrderStatus(orderId: string, status: OrderStatus, note:
 }
 
 export async function cancelOrder(orderId: string, note: string | undefined, byId: string | null) {
+  const before = await db.order.findUnique({ where: { id: orderId }, select: { status: true } });
+  const result = await cancelOrderTx(orderId, note, byId);
+  if (before && before.status !== "CANCELLED") await sendOrderEmail(orderId, "cancelled").catch(() => {});
+  return result;
+}
+
+async function cancelOrderTx(orderId: string, note: string | undefined, byId: string | null) {
   return db.$transaction(async (tx) => {
     const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
     if (order.status === "CANCELLED") return order;
@@ -481,6 +488,12 @@ export async function cancelOrder(orderId: string, note: string | undefined, byI
 
 /** Refund in the order currency. Optionally returns stock-item quantities to inventory. */
 export async function refundOrder(orderId: string, amount: bigint, opts: { restock: boolean; reason?: string; byId: string | null }) {
+  const refund = await refundOrderTx(orderId, amount, opts);
+  await sendOrderEmail(orderId, "refunded", { refundAmount: amount, refundReason: opts.reason }).catch(() => {});
+  return refund;
+}
+
+async function refundOrderTx(orderId: string, amount: bigint, opts: { restock: boolean; reason?: string; byId: string | null }) {
   return db.$transaction(async (tx) => {
     const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true, refunds: true, payments: true } });
     if (order.paymentStatus !== "paid" && order.paymentStatus !== "partial_refund") throw new Error("Only paid orders can be refunded.");

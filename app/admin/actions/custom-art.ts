@@ -4,7 +4,8 @@ import { audit } from "@/lib/audit";
 import { requirePermission } from "@/lib/auth";
 import { GARMENTS, GARMENT_KEYS, SIZE_KEYS, SIZE_NAMES, maxSizeFor, type ArtConfig, type ArtSize } from "@/lib/cyber-art";
 import { db } from "@/lib/db";
-import { parseMajor } from "@/lib/money";
+import { formatMoney, parseMajor } from "@/lib/money";
+import { sendQuoteReadyEmail } from "@/lib/email";
 import { checkSelection, decodeRef, getArtConfig, listDesigns, saveArtConfig, signQuote } from "@/lib/services/cyber-art";
 import { getCurrencies } from "@/lib/settings";
 
@@ -71,6 +72,11 @@ export async function approveArtQuote(_: R, fd: FormData): Promise<R> {
   const link = `${(process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "")}/custom-art/quote?t=${token}`;
   await db.inquiry.update({ where: { id: inquiry.id }, data: { status: "in_progress", notes: link } });
   await audit(staff.id, "art.quote", "Inquiry", inquiry.id, null, { total });
+  const exp = new Date(Date.now() + 30 * 86400_000).toLocaleDateString("en-US", { dateStyle: "long" });
+  await sendQuoteReadyEmail({
+    name: inquiry.name, email: inquiry.email, link, validUntil: exp, total: formatMoney(BigInt(total), base.code, base.exponent),
+    details: inquiry.message.split("Request ref:")[0].trim(),
+  });
   done();
-  return { ok: true, msg: "Payment link created. Email it to the customer with the button below. It works for 30 days." };
+  return { ok: true, msg: "Payment link created and emailed to the customer. It works for 30 days." };
 }

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { GARMENTS, SIZE_NAMES, UPLOAD_MIN_PX, placeList, supplyOf, supplyText, unsuitable } from "@/lib/cyber-art";
 import { ArtLine } from "@/lib/cyber-art-schema";
 import { saveUpload } from "@/lib/storage";
+import { sendQuoteRequestEmails } from "@/lib/email";
 import { checkSelection, encodeRef, getArtConfig, listDesigns } from "@/lib/services/cyber-art";
 
 type R = { ok: boolean; msg: string } | null;
@@ -42,6 +43,10 @@ export async function requestArtQuote(_: R, fd: FormData): Promise<R> {
   ].filter((l, i) => l || i === 6).join("\n");
   await db.inquiry.create({ data: { kind: "custom", name: who.data.name, email: who.data.email.toLowerCase(), phone: who.data.phone || null, subject, message } });
   await db.alert.create({ data: { type: "inquiry", severity: "warning", message: `Artwork quote requested by ${who.data.name}`, link: "/admin/website/custom-art" } });
+  await sendQuoteRequestEmails({
+    name: who.data.name, email: who.data.email, phone: who.data.phone, subject,
+    details: message.split("Request ref:")[0].split("Customer note:")[0].trim(), note: who.data.note, pictureUrl: a.upload,
+  });
   return { ok: true, msg: "Request sent. We'll review it and email you a price with a payment link. Nothing has been charged." };
 }
 

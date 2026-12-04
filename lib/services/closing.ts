@@ -2,7 +2,7 @@ import { db } from "../db";
 import { ACC, accountBalances, postJournal, trialBalance } from "../accounting";
 import { getSettings } from "../settings";
 import { addDays, dayKey, startOfDay } from "../dates";
-import { sendEmail } from "../email";
+import { adminRecipients, sendEmail } from "../email";
 import { formatMoney } from "../money";
 import { expireUnpaidOrders } from "./orders";
 
@@ -53,7 +53,7 @@ export async function runDailyClose(byId: string | null, at = new Date(Date.now(
     <p><b>Production finished:</b> ${jobsDone} · <b>Open alerts:</b> ${alerts}</p>
     <p><b>Top items:</b> ${report.top.map((t) => `${t.qty}× ${t.name}`).join(", ") || "—"}</p>
     <p>Trial balance ${tb.balanced ? "balances ✓" : "DOES NOT BALANCE ✗"}</p>`;
-  await sendEmail(s.business.email, `Daily close ${key}: ${fm(report.revenueBase)}`, html).catch(() => {});
+  await sendEmail((await adminRecipients()).length ? await adminRecipients() : s.business.email, `Daily close ${key}: ${fm(report.revenueBase)}`, html).catch(() => {});
   return day;
 }
 

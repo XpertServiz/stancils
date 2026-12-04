@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { checkOrderToken } from "@/lib/tokens";
 import { getCustomer } from "@/lib/auth";
 import { saveUpload } from "@/lib/storage";
+import { sendOrderEmail } from "@/lib/email";
 
 type R = { ok: boolean; msg: string } | null;
 
@@ -32,6 +33,7 @@ export async function uploadPaymentProof(_: R, fd: FormData): Promise<R> {
       },
     });
     await db.alert.create({ data: { type: "payment_proof", severity: "warning", message: `Bank transfer receipt uploaded for ${order.number} — verify and mark paid`, link: `/admin/orders/${order.id}` } });
+    await sendOrderEmail(order.id, "receipt").catch(() => {});
     revalidatePath(`/order/${order.number}`);
     return { ok: true, msg: "Receipt received. We'll confirm your payment shortly (usually within a few hours)." };
   } catch (e) {
