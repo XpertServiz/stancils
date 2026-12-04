@@ -63,6 +63,9 @@ export function ProductCard({ p, priority = false }: { p: Card; priority?: boole
           </select>
         </div>
       )}
+      {p.tee && (
+        <Link href="/custom-art?upload=1" className="self-start rounded-[2px] bg-stone px-5 py-[11px] text-sm font-semibold text-mustard transition hover:brightness-125">Upload picture &amp; customize</Link>
+      )}
       {p.art && (
         <Link href={`/custom-art?design=${p.slug}`} className="self-start rounded-[2px] bg-stone px-5 py-[11px] text-sm font-semibold text-mustard transition hover:brightness-125">Customize</Link>
       )}

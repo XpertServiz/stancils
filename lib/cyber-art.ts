@@ -139,3 +139,6 @@ export const artKey = (a: ArtSelection) =>
 
 /** Which collections hold the artwork designs (and so use this order process). */
 export const isArtCollection = (c: { slug: string; name: string }) => /cyber|sigil/i.test(`${c.slug} ${c.name}`);
+
+/** Custom T-Shirt collections: ordered with the artwork steps using the customer's own uploaded picture. */
+export const isTeeCollection = (c: { slug: string; name: string }) => !isArtCollection(c) && /t-?shirt|tees?/i.test(`${c.slug} ${c.name}`);

@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { getActiveCurrency, getCountry, getUnits } from "@/lib/currency";
 import { variantPrice } from "@/lib/services/pricing";
 import { cardInclude, SHOWN, toCard } from "@/lib/catalog";
-import { isArtCollection } from "@/lib/cyber-art";
+import { isArtCollection, isTeeCollection } from "@/lib/cyber-art";
 import { getArtConfig } from "@/lib/services/cyber-art";
 import { convertMinor, formatMoney } from "@/lib/money";
 import { getSettings } from "@/lib/settings";
@@ -60,7 +60,7 @@ export default async function ProductPage({ params }: P) {
   const onSale = sales.some((s) => saleCovers(s, colNames));
   const isArt = p.collections.some((c) => isArtCollection(c.collection));
   // DECISION: products in a Custom T-Shirts collection are ordered with the artwork steps and the customer's own picture.
-  const isTee = !isArt && p.collections.some((c) => /t-?shirt|tee/i.test(`${c.collection.slug} ${c.collection.name}`));
+  const isTee = !isArt && p.collections.some((c) => isTeeCollection(c.collection));
   const teeConfig = isTee ? await getArtConfig() : null;
   const teePrices = teeConfig ? Object.entries(teeConfig.sizes).flatMap(([k, s]) => (s.price === null || k === "XL" ? [] : [s.price])) : [];
   const artFromTee = teePrices.length ? BigInt(Math.min(...teePrices)) : null;

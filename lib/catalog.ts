@@ -3,7 +3,7 @@ import { db } from "./db";
 import { formatMoney, toBaseMinor, type CurrencyInfo } from "./money";
 import { variantPrice } from "./services/pricing";
 import { sizeFieldLabel } from "./sizes";
-import { isArtCollection } from "./cyber-art";
+import { isArtCollection, isTeeCollection } from "./cyber-art";
 
 /** The storefront only shows products that have a real photo (like a photo catalogue). Products without one stay in the admin, hidden. */
 export const SHOWN = { status: "ACTIVE", images: { some: {} } } satisfies Prisma.ProductWhereInput;
@@ -45,6 +45,8 @@ export type Card = {
   sizeLabel: string;
   /** hand-painted artwork design: ordered through /custom-art, not added to the bag from the card */
   art: boolean;
+  /** custom T-shirt: ordered at /custom-art with the customer's own picture */
+  tee: boolean;
 };
 
 export function toCard(p: CardProduct, cur: CurrencyInfo, base: CurrencyInfo): Card {
@@ -61,8 +63,11 @@ export function toCard(p: CardProduct, cur: CurrencyInfo, base: CurrencyInfo): C
   const avail = physical.reduce((a, v) => a + Math.max(0, v.onHand - v.reserved), 0);
   const stockLabel = !tracked ? (p.type === "MADE_TO_ORDER" ? "Made to order · ships in 2–3 days" : "Instant download") : avail === 0 ? "Out of stock" : avail <= 5 ? `Only ${avail} left` : "In stock · ships in 24h";
   const art = p.collections.some((c) => isArtCollection(c.collection));
+  const tee = !art && p.collections.some((c) => isTeeCollection(c.collection));
+  const custom = art || tee;
   return {
     art,
+    tee,
     id: p.id,
     slug: p.slug,
     name: p.name,
@@ -73,18 +78,18 @@ export function toCard(p: CardProduct, cur: CurrencyInfo, base: CurrencyInfo): C
     off: best?.compareAt && best.compareAt > best.price ? Math.round((1 - Number(best.price) / Number(best.compareAt)) * 100) : 0,
     soldOut: stockLabel === "Out of stock",
     colors: p.layerColors,
-    price: art ? "Priced by size & placement" : best ? formatMoney(best.price, cur.code, cur.exponent) : "—",
+    price: custom ? "Priced by size & placement" : best ? formatMoney(best.price, cur.code, cur.exponent) : "—",
     priceMinor: best ? Number(best.price) : 0,
-    compareAt: !art && best?.compareAt && best.compareAt > best.price ? formatMoney(best.compareAt, cur.code, cur.exponent) : null,
-    from: !art && priced.length > 1,
+    compareAt: !custom && best?.compareAt && best.compareAt > best.price ? formatMoney(best.compareAt, cur.code, cur.exponent) : null,
+    from: !custom && priced.length > 1,
     badges,
     rating: p.ratingAvg,
     ratingCount: p.ratingCount,
-    defaultVariantId: art ? null : best?.v.id ?? null,
+    defaultVariantId: custom ? null : best?.v.id ?? null,
     stockLabel,
     sub: p.collections[0]?.collection.name ?? "",
     tag: p.featured ? "BESTSELLER" : Date.now() - p.createdAt.getTime() < 21 * 864e5 ? "NEW" : "",
-    sizes: !art && physical.length > 1 ? physical.map((v) => ({ id: v.id, name: v.name, price: formatMoney(variantPrice(v, cur, base).price, cur.code, cur.exponent) })) : [],
+    sizes: !custom && physical.length > 1 ? physical.map((v) => ({ id: v.id, name: v.name, price: formatMoney(variantPrice(v, cur, base).price, cur.code, cur.exponent) })) : [],
     sizeLabel: sizeFieldLabel(physical.map((v) => v.name)),
   };
 }

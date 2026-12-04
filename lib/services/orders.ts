@@ -9,7 +9,7 @@ import { moveVariant, moveMaterial } from "./inventory";
 import { sendOrderEmail } from "../email";
 import { getLiveSales, saleDiscount } from "../sales";
 import { deleteUpload } from "../storage";
-import { GARMENTS, SIZE_NAMES, artKey, isArtCollection, needsQuote, placeList, supplyOf, supplyText, type ArtSelection } from "../cyber-art";
+import { GARMENTS, SIZE_NAMES, artKey, isArtCollection, isTeeCollection, needsQuote, placeList, supplyOf, supplyText, type ArtSelection } from "../cyber-art";
 import { checkSelection, getArtConfig, listDesigns, quoteMatches, quoteUsed, readQuote } from "./cyber-art";
 
 export type CartLineInput = { variantId?: string; customDesignId?: string; art?: ArtSelection; qty: number };
@@ -101,8 +101,8 @@ export async function quoteCart(input: {
         errors.push("An item in your cart is no longer available and was removed.");
         continue;
       }
-      if (v.product.collections.some((c) => isArtCollection(c.collection))) {
-        // artwork is priced by size and placements, so it can't be bought as an ordinary size
+      if (v.product.collections.some((c) => isArtCollection(c.collection) || isTeeCollection(c.collection))) {
+        // artwork and custom tees are priced by size and placements, so they can't be bought as an ordinary size
         errors.push(`${v.product.name} is now ordered through the custom artwork steps, so it was removed from your cart.`);
         continue;
       }
