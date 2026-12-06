@@ -42,7 +42,7 @@ export default async function CustomArtPage({ searchParams }: { searchParams: Pr
           <p className="mx-auto mb-8 mt-3 max-w-2xl text-center text-ink2">Six steps: design, size, garment and placement, then see your price. Bring your own garment or let us supply one, and we paint it by hand.</p>
         </>
       )}
-      <ArtConfigurator garmentPrices={garmentPrices} tax={{ ratePct: tax.ratePct, inclusive: tax.inclusive, label: tax.label }} key={`${design ?? ""}${upload ?? ""}`} initialMode={upload ? "upload" : "design"} designs={designs} config={config} prices={prices} currency={{ code: cur.code, exponent: cur.exponent }} initialDesign={design} />
+      <ArtConfigurator garmentPrices={garmentPrices} tax={{ ratePct: tax.ratePct, inclusive: tax.inclusive, label: tax.label, us: { enabled: tax.usSalesTax.enabled, label: tax.usSalesTax.label, rates: tax.usSalesTax.rates } }} key={`${design ?? ""}${upload ?? ""}`} initialMode={upload ? "upload" : "design"} designs={designs} config={config} prices={prices} currency={{ code: cur.code, exponent: cur.exponent }} initialDesign={design} />
     </div>
   );
 }
