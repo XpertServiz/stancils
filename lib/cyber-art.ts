@@ -76,7 +76,7 @@ export const ART_DEFAULTS: ArtConfig = {
     S: { price: 2500, guide: "Up to 4 inches" },
     M: { price: 3500, guide: "Over 4 to 8 inches" },
     L: { price: 7000, guide: "Over 8 to 14 inches" },
-    XL: { price: null, guide: "Over 14 inches" },
+    XL: { price: 7500, guide: "Over 14 inches" },
   },
   limits: {},
   garmentNote: "Supply your own garment, or let us supply one. Either way we confirm it is suitable before painting starts.",
