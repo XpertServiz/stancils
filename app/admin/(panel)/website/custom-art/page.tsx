@@ -70,7 +70,7 @@ export default async function CustomArtAdmin() {
             ))}
           </div>
           <p className="text-xs text-ink3">Leave a price empty to make that size “custom quote”.</p>
-          <h3 className="mt-4 font-bold">Garment we supply (added once per garment)</h3>
+          <h3 className="mt-4 font-bold">Garment price when we supply it (prepaid, added once per garment)</h3>
           <div className="space-y-2">
             {GARMENT_KEYS.map((g) => (
               <div key={g} className="flex flex-wrap items-center gap-2">

@@ -80,8 +80,8 @@ export const ART_DEFAULTS: ArtConfig = {
   },
   limits: {},
   garmentNote: "Supply your own garment, or let us supply one. Either way we confirm it is suitable before painting starts.",
-  // DECISION: until the owner sets a price, a garment we supply is included at no extra charge (so checkout never stops at "Quote").
-  garmentPrices: { tshirt: 0, hoodie: 0, shirt: 0, pants: 0 },
+  // Price of a garment WE supply (prepaid, USD cents); the owner changes these in Admin → Website → Custom art.
+  garmentPrices: { tshirt: 1000, shirt: 1500, hoodie: 1500, pants: 2000 },
 };
 
 export const SUPPLY_KEYS = ["self", "studio"] as const;
