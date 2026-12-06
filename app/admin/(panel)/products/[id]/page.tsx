@@ -34,6 +34,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
   const others = list.filter((c) => !c.isBase && c.enabled);
   const pp = (p.passport ?? {}) as Record<string, string | number>;
   const can = (x: string) => staff.perms.has(x);
+  const isArt = p.collections.some((x) => { const c = collections.find((k) => k.id === x.collectionId); return c && isArtCollection({ slug: c.slug, name: c.name }); });
   const sheetMats = materials.filter((m) => m.unit === "cm2");
 
   return (
@@ -60,12 +61,13 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
             <input type="hidden" name="id" value={p.id} />
             <Field label="Name"><input name="name" defaultValue={p.name} required maxLength={120} className="input" /></Field>
             <Field label="Category"><CategoryPicker cats={collections.map((c) => ({ id: c.id, name: c.name }))} current={p.collections[0]?.collectionId} /></Field>
-            {p.collections.some((x) => { const c = collections.find((k) => k.id === x.collectionId); return c && isArtCollection({ slug: c.slug, name: c.name }); }) && (
-              <p className="rounded-lg border border-mustard bg-mustard/15 p-3 text-sm">This is a Cybersigilism design. Customers order it through the custom art steps, so <b>the size prices below are not used</b>. Change the real prices in <Link href="/admin/website/custom-art" className="underline">Website → Custom art</Link>.</p>
+            {isArt ? (
+              <p className="rounded-lg border border-mustard bg-mustard/15 p-3 text-sm">This is a Cybersigilism design, ordered through the custom art steps. It has no sizes or prices of its own. All designs use the prices in <Link href="/admin/website/custom-art" className="font-semibold underline">Website → Custom art</Link>.</p>
+            ) : (
+              <Field label={`Sizes and prices (${base.code})`} hint="Drag ⠿ to re-order, change any name or price, Remove hides a size, + Add a size for more. Every size keeps exactly the price you type.">
+                <SizeRows scope={p.id} mode="edit" base={base.code} initial={p.variants.filter((v) => !v.isDigital && v.active).map((v) => ({ id: v.id, name: v.name, price: majorString(v.basePrice, base.exponent) }))} />
+              </Field>
             )}
-            <Field label={`Sizes and prices (${base.code})`} hint="Drag ⠿ to re-order, change any name or price, Remove hides a size, + Add a size for more. Every size keeps exactly the price you type.">
-              <SizeRows scope={p.id} mode="edit" base={base.code} initial={p.variants.filter((v) => !v.isDigital && v.active).map((v) => ({ id: v.id, name: v.name, price: majorString(v.basePrice, base.exponent) }))} />
-            </Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visible" defaultChecked={p.status === "ACTIVE"} />Show on my website</label>
             <button className="btn btn-primary">Save</button>
           </ActionForm>
@@ -146,6 +148,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
         </div>
       </div>
 
+      {!isArt && (
       <Panel title={`Variants & prices (base: ${base.code})`}>
         <ActionForm action={saveVariants}>
           <input type="hidden" name="productId" value={p.id} />
@@ -189,6 +192,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
           {can("inventory.edit") && <button className="btn btn-primary">Save variants</button>}
         </ActionForm>
       </Panel>
+      )}
 
       {(p.type === "MADE_TO_ORDER" || p.variants.some((v) => v.bom.length)) && (
         <Panel title="Bill of materials (consumed at production)">
@@ -218,7 +222,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
       )}
         </div>
       </details>
-      <p className="text-xs text-ink3">Lowest price: {formatMoney(p.variants.reduce((a, v) => (v.basePrice < a ? v.basePrice : a), p.variants[0]?.basePrice ?? 0n), base.code, base.exponent)}</p>
+      {!isArt && <p className="text-xs text-ink3">Lowest price: {formatMoney(p.variants.reduce((a, v) => (v.basePrice < a ? v.basePrice : a), p.variants[0]?.basePrice ?? 0n), base.code, base.exponent)}</p>}
     </div>
   );
 }
