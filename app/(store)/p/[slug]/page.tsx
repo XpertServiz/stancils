@@ -144,7 +144,7 @@ export default async function ProductPage({ params }: P) {
             <div className="space-y-3 rounded-[10px] border border-line bg-s1 p-5">
               {artFrom !== null && <p className="text-2xl font-bold text-goldink">from {formatMoney(convertMinor(artFrom, base, cur, "price"), cur.code, cur.exponent)} <span className="text-sm font-normal text-ink2">per placement</span></p>}
               <p className="text-sm text-ink2">Hand-painted, not printed, on clothing you supply. Choose the artwork size, your garment and where it goes.</p>
-              <Link href={`/custom-art?design=${p.slug}`} className="btn btn-primary w-full">Customize this design</Link>
+              <Link href={`/custom-art?design=${p.slug}`} className="btn btn-primary w-full">Proceed</Link>
             </div>
           ) : (
             <ProductBuy name={p.name} variants={variants} units={units} whatsapp={settings.business.whatsapp} sale={onSale} />

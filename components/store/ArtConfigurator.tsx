@@ -55,6 +55,7 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
   const [quoteState, sendQuote, sending] = useActionState(requestArtQuote, null);
 
   const money = (m: number) => formatMoney(m, currency.code, currency.exponent);
+  const chosenFromShop = mode === "design" && Boolean(designs.find((d) => d.slug === initialDesign));
   const design = mode === "upload" ? (upload ? { id: UPLOAD_ID, slug: "", name: "Your own artwork", code: "UPLOAD", image: upload.url } : undefined) : designs.find((d) => d.id === designId);
   const q = search.trim().toLowerCase();
   const shown = q ? designs.filter((d) => `${d.code} ${d.name}`.toLowerCase().includes(q)) : designs;
@@ -75,7 +76,6 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
     // Small/Medium use numbered spots; Large/X-Large use the big zones, so drop picks that no longer apply
     if (garment) { const ok = new Set(placesFor(garment, k).map((p) => p.n)); setPlaces((p) => p.filter((n) => ok.has(n))); }
   };
-  const chooseMode = (m: "design" | "upload") => { touch(); setMode(m); if (m === "upload" && size === "XL") { setSize(""); setPlaces([]); } };
   const onFile = async (f: File | undefined) => {
     setUploadMsg(""); setUpload(null); touch();
     if (!f) return;
@@ -113,11 +113,7 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.7fr_1fr] [&>*]:min-w-0">
       <div className="space-y-5">
-        <Step n={1} title={mode === "upload" ? "Upload your picture" : "Select artwork design"} hint={mode === "upload" ? "Send a high-resolution picture of the artwork you want painted." : "Choose by picture or design code, or upload your own picture."}>
-          {initialMode !== "upload" && <div className="mb-3 flex gap-2" role="radiogroup" aria-label="Artwork source">
-            <button type="button" role="radio" aria-checked={mode === "design"} onClick={() => chooseMode("design")} className={`${pick(mode === "design")} !py-2 text-sm font-bold`}>Pick a design</button>
-            <button type="button" role="radio" aria-checked={mode === "upload"} onClick={() => chooseMode("upload")} className={`${pick(mode === "upload")} !py-2 text-sm font-bold`}>Upload my own picture</button>
-          </div>}
+        <Step n={1} title={mode === "upload" ? "Upload your picture" : "Select artwork design"} hint={mode === "upload" ? "Send a high-resolution picture of the artwork you want painted." : chosenFromShop ? "Your chosen design." : "Choose by picture or design code."}>
           {mode === "upload" && (
             <div className="space-y-3">
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="mt-1" /><span>I own this artwork or have the right to use it.</span></label>
@@ -134,10 +130,17 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
               )}
             </div>
           )}
-          {mode === "design" && designs.length > 6 && <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search code or name, e.g. CS-001" aria-label="Search designs" className="input mb-3" />}
-          {mode === "design" && designs.length === 0 && <p className="text-ink2">New designs are on the way. <Link href="/contact" className="underline">Contact us</Link> for a custom piece.</p>}
-          {mode === "design" && designs.length > 0 && shown.length === 0 && <p className="text-ink2">No design matches “{search}”.</p>}
-          {mode === "design" && <div className="grid max-h-[520px] grid-cols-2 gap-3 overflow-y-auto p-0.5 sm:grid-cols-3 md:grid-cols-4" role="radiogroup" aria-label="Artwork design">
+          {mode === "design" && !chosenFromShop && designs.length > 6 && <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search code or name, e.g. CS-001" aria-label="Search designs" className="input mb-3" />}
+          {mode === "design" && !chosenFromShop && designs.length === 0 && <p className="text-ink2">New designs are on the way. <Link href="/contact" className="underline">Contact us</Link> for a custom piece.</p>}
+          {mode === "design" && !chosenFromShop && designs.length > 0 && shown.length === 0 && <p className="text-ink2">No design matches “{search}”.</p>}
+          {mode === "design" && chosenFromShop && design && (
+            <div className="flex items-center gap-3 rounded-xl border-2 border-stone bg-mustard/15 p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {design.image && <img src={thumb(design.image)!} alt={design.name} className="h-20 w-20 rounded-lg bg-s1 object-cover" />}
+              <p className="text-sm"><b className="text-goldink">{design.code}</b><br />{design.name}<br /><Link href="/c/cybersigilism-art" className="text-xs underline">Choose a different design</Link></p>
+            </div>
+          )}
+          {mode === "design" && !chosenFromShop && <div className="grid max-h-[520px] grid-cols-2 gap-3 overflow-y-auto p-0.5 sm:grid-cols-3 md:grid-cols-4" role="radiogroup" aria-label="Artwork design">
             {shown.map((d) => (
               <button key={d.id} type="button" role="radio" aria-checked={d.id === designId} onClick={() => { touch(); setDesignId(d.id); }} className={`${pick(d.id === designId)} !p-2`}>
                 <span className="block aspect-square overflow-hidden rounded-lg bg-s1">
