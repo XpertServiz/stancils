@@ -24,11 +24,22 @@ export default async function CustomArtPage({ searchParams }: { searchParams: Pr
     const p = config.garmentPrices[g];
     return [g, p === null ? null : Number(convertMinor(BigInt(p), base, cur, "price"))];
   })) as Record<Garment, number | null>;
+  const tee = Boolean(upload);
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-10 md:px-6">
-      <nav className="mb-3 text-xs text-ink3" aria-label="Breadcrumb"><Link href="/" className="hover:text-ink">Home</Link> / <Link href="/c/cybersigilism-art" className="hover:text-ink">Cybersigilism Art</Link> / <span>Order hand-painted art</span></nav>
-      <h1 className="text-center font-display text-[32px] font-bold leading-tight md:text-[40px]">Hand-painted art on your clothing</h1>
-      <p className="mx-auto mb-8 mt-3 max-w-2xl text-center text-ink2">Six steps: design, size, garment and placement, then see your price. Bring your own garment or let us supply one, and we paint it by hand. You can also upload your own picture.</p>
+      {tee ? (
+        <>
+          <nav className="mb-3 text-xs text-ink3" aria-label="Breadcrumb"><Link href="/" className="hover:text-ink">Home</Link> / <Link href="/c/custom-t-shirts" className="hover:text-ink">Custom T-Shirts</Link> / <span>Your picture on a garment</span></nav>
+          <h1 className="text-center font-display text-[32px] font-bold leading-tight md:text-[40px]">Put your picture on a garment</h1>
+          <p className="mx-auto mb-8 mt-3 max-w-2xl text-center text-ink2">Upload your picture, choose the size, garment and placement, then see your price. Bring your own garment or let us supply one.</p>
+        </>
+      ) : (
+        <>
+          <nav className="mb-3 text-xs text-ink3" aria-label="Breadcrumb"><Link href="/" className="hover:text-ink">Home</Link> / <Link href="/c/cybersigilism-art" className="hover:text-ink">Cybersigilism Art</Link> / <span>Order hand-painted art</span></nav>
+          <h1 className="text-center font-display text-[32px] font-bold leading-tight md:text-[40px]">Hand-painted art on your clothing</h1>
+          <p className="mx-auto mb-8 mt-3 max-w-2xl text-center text-ink2">Six steps: design, size, garment and placement, then see your price. Bring your own garment or let us supply one, and we paint it by hand.</p>
+        </>
+      )}
       <ArtConfigurator garmentPrices={garmentPrices} key={`${design ?? ""}${upload ?? ""}`} initialMode={upload ? "upload" : "design"} designs={designs} config={config} prices={prices} currency={{ code: cur.code, exponent: cur.exponent }} initialDesign={design} />
     </div>
   );

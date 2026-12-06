@@ -114,10 +114,10 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.7fr_1fr] [&>*]:min-w-0">
       <div className="space-y-5">
         <Step n={1} title={mode === "upload" ? "Upload your picture" : "Select artwork design"} hint={mode === "upload" ? "Send a high-resolution picture of the artwork you want painted." : "Choose by picture or design code, or upload your own picture."}>
-          <div className="mb-3 flex gap-2" role="radiogroup" aria-label="Artwork source">
+          {initialMode !== "upload" && <div className="mb-3 flex gap-2" role="radiogroup" aria-label="Artwork source">
             <button type="button" role="radio" aria-checked={mode === "design"} onClick={() => chooseMode("design")} className={`${pick(mode === "design")} !py-2 text-sm font-bold`}>Pick a design</button>
             <button type="button" role="radio" aria-checked={mode === "upload"} onClick={() => chooseMode("upload")} className={`${pick(mode === "upload")} !py-2 text-sm font-bold`}>Upload my own picture</button>
-          </div>
+          </div>}
           {mode === "upload" && (
             <div className="space-y-3">
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="mt-1" /><span>I own this artwork or have the right to use it.</span></label>
@@ -234,7 +234,7 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
           <span className="font-bold">Estimated artwork subtotal</span>
           <span className="text-xl font-bold tabular text-goldink">{quoteNeeded ? "Quote" : total === null ? "—" : money(total)}</span>
         </div>
-        <p className="text-xs text-ink3">{supply === "studio" ? "The garment is included in the price." : "The garment is not included."} Tax and shipping, if any, are shown at checkout. All artwork is hand-painted, not printed.</p>
+        <p className="text-xs text-ink3">{supply === "studio" ? "The garment is included in the price." : "The garment is not included."} Tax and shipping, if any, are shown at checkout.{initialMode === "upload" ? "" : " All artwork is hand-painted, not printed."}</p>
 
         {!ready && <p className="text-sm text-ink2">To continue, choose {missing}.</p>}
 

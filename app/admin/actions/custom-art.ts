@@ -31,8 +31,8 @@ export async function saveArtPrices(_: R, fd: FormData): Promise<R> {
   const garmentPrices = {} as ArtConfig["garmentPrices"];
   for (const g of GARMENT_KEYS) {
     const typed = String(fd.get(`garment_${g}`) ?? "").trim();
-    if (typed && !/^\d+([.,]\d+)?$/.test(typed)) return { ok: false, msg: `${GARMENTS[g].name} (we supply): type a number, or leave it empty for “quote”.` };
-    garmentPrices[g] = typed ? Number(parseMajor(typed.replace(",", "."), base.exponent)) : null;
+    if (typed && !/^\d+([.,]\d+)?$/.test(typed)) return { ok: false, msg: `${GARMENTS[g].name} (we supply): type a number, or leave it empty for “included”.` };
+    garmentPrices[g] = typed ? Number(parseMajor(typed.replace(",", "."), base.exponent)) : 0;
   }
   const garmentNote = String(fd.get("garmentNote") ?? "").replace(/[<>]/g, "").trim().slice(0, 400);
   const next = { ...old, sizes, garmentPrices, garmentNote: garmentNote || old.garmentNote };

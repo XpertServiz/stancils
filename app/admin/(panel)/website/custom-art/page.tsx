@@ -76,11 +76,11 @@ export default async function CustomArtAdmin() {
               <div key={g} className="flex flex-wrap items-center gap-2">
                 <b className="w-20 text-sm">{GARMENTS[g].name}</b>
                 <span className="text-xs text-ink3">{base.code}</span>
-                <input name={`garment_${g}`} inputMode="decimal" defaultValue={cfg.garmentPrices[g] === null ? "" : majorString(BigInt(cfg.garmentPrices[g]!), base.exponent)} placeholder="Quote" aria-label={`${GARMENTS[g].name} price when we supply it`} className="input !w-32 !py-1.5" />
+                <input name={`garment_${g}`} inputMode="decimal" defaultValue={cfg.garmentPrices[g] === null ? "" : majorString(BigInt(cfg.garmentPrices[g]!), base.exponent)} placeholder="Included" aria-label={`${GARMENTS[g].name} price when we supply it`} className="input !w-32 !py-1.5" />
               </div>
             ))}
           </div>
-          <p className="text-xs text-ink3">Customers can ask us to supply a Black, White, Blue or Red garment. Leave a price empty and those orders need a quote first.</p>
+          <p className="text-xs text-ink3">Customers can ask us to supply a Black, White, Blue or Red garment. Leave a price empty or 0 and the garment is included free in the artwork price.</p>
           <label className="block"><span className="mb-1 block text-sm font-semibold">Message about the customer’s garment (shown at step 3)</span><textarea name="garmentNote" rows={2} maxLength={400} defaultValue={cfg.garmentNote} className="textarea" /></label>
           <button className="btn btn-primary btn-sm">Save prices</button>
         </ActionForm>
