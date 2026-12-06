@@ -20,6 +20,8 @@ export function quoteToJson(q: Quote) {
     shippingFee: q.needsShipping ? (q.shippingFee === 0n ? "Free" : fm(q.shippingFee)) : null,
     tax: q.tax > 0n ? fm(q.tax) : null,
     taxInclusive: q.taxInclusive,
+    taxLabel: q.taxLabel,
+    taxRatePct: q.taxRatePct,
     total: fm(q.total),
     needsShipping: q.needsShipping,
     freeShippingThreshold: q.freeShippingThreshold !== null ? fm(q.freeShippingThreshold) : null,

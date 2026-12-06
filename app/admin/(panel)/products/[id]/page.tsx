@@ -8,6 +8,7 @@ import { getCurrencies, toInfo } from "@/lib/settings";
 import { formatMoney, majorString } from "@/lib/money";
 import { variantPrice } from "@/lib/services/pricing";
 import { PageHeader, Panel, Field } from "@/components/admin/ui";
+import { isArtCollection } from "@/lib/cyber-art";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { Submit } from "@/components/admin/Submit";
 import { DesignArt } from "@/components/DesignArt";
@@ -59,6 +60,9 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
             <input type="hidden" name="id" value={p.id} />
             <Field label="Name"><input name="name" defaultValue={p.name} required maxLength={120} className="input" /></Field>
             <Field label="Category"><CategoryPicker cats={collections.map((c) => ({ id: c.id, name: c.name }))} current={p.collections[0]?.collectionId} /></Field>
+            {p.collections.some((x) => { const c = collections.find((k) => k.id === x.collectionId); return c && isArtCollection({ slug: c.slug, name: c.name }); }) && (
+              <p className="rounded-lg border border-mustard bg-mustard/15 p-3 text-sm">This is a Cybersigilism design. Customers order it through the custom art steps, so <b>the size prices below are not used</b>. Change the real prices in <Link href="/admin/website/custom-art" className="underline">Website → Custom art</Link>.</p>
+            )}
             <Field label={`Sizes and prices (${base.code})`} hint="Drag ⠿ to re-order, change any name or price, Remove hides a size, + Add a size for more. Every size keeps exactly the price you type.">
               <SizeRows scope={p.id} mode="edit" base={base.code} initial={p.variants.filter((v) => !v.isDigital && v.active).map((v) => ({ id: v.id, name: v.name, price: majorString(v.basePrice, base.exponent) }))} />
             </Field>

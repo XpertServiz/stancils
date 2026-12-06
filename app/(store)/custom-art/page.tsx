@@ -4,6 +4,7 @@ import { ArtConfigurator } from "@/components/store/ArtConfigurator";
 import { GARMENT_KEYS, SIZE_KEYS, type ArtSize, type Garment } from "@/lib/cyber-art";
 import { getActiveCurrency } from "@/lib/currency";
 import { convertMinor } from "@/lib/money";
+import { getSettings } from "@/lib/settings";
 import { getArtConfig, listDesigns } from "@/lib/services/cyber-art";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function CustomArtPage({ searchParams }: { searchParams: Pr
     const p = config.sizes[k].price;
     return [k, p === null ? null : Number(convertMinor(BigInt(p), base, cur, "price"))];
   })) as Record<ArtSize, number | null>;
+  const { tax } = await getSettings();
   const garmentPrices = Object.fromEntries(GARMENT_KEYS.map((g) => {
     const p = config.garmentPrices[g];
     return [g, p === null ? null : Number(convertMinor(BigInt(p), base, cur, "price"))];
@@ -40,7 +42,7 @@ export default async function CustomArtPage({ searchParams }: { searchParams: Pr
           <p className="mx-auto mb-8 mt-3 max-w-2xl text-center text-ink2">Six steps: design, size, garment and placement, then see your price. Bring your own garment or let us supply one, and we paint it by hand.</p>
         </>
       )}
-      <ArtConfigurator garmentPrices={garmentPrices} key={`${design ?? ""}${upload ?? ""}`} initialMode={upload ? "upload" : "design"} designs={designs} config={config} prices={prices} currency={{ code: cur.code, exponent: cur.exponent }} initialDesign={design} />
+      <ArtConfigurator garmentPrices={garmentPrices} tax={{ ratePct: tax.ratePct, inclusive: tax.inclusive, label: tax.label }} key={`${design ?? ""}${upload ?? ""}`} initialMode={upload ? "upload" : "design"} designs={designs} config={config} prices={prices} currency={{ code: cur.code, exponent: cur.exponent }} initialDesign={design} />
     </div>
   );
 }

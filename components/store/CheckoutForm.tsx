@@ -182,7 +182,7 @@ export function CheckoutForm({ currency, defaultCountry, countries, initialMetho
               <div className="flex justify-between"><dt className="text-ink2">Subtotal</dt><dd className="tabular">{quote.subtotal}</dd></div>
               {quote.discount && <div className="flex justify-between text-mint"><dt>Discount ({quote.discountLabel})</dt><dd className="tabular">−{quote.discount}</dd></div>}
               <div className="flex justify-between"><dt className="text-ink2">Shipping</dt><dd className="tabular">{quote.shippingFee ?? (quote.needsShipping ? "Enter shipping address" : "—")}</dd></div>
-              {quote.tax && <div className="flex justify-between"><dt className="text-ink2">Tax {quote.taxInclusive && "(included)"}</dt><dd className="tabular">{quote.tax}</dd></div>}
+              {quote.tax && <div className="flex justify-between"><dt className="text-ink2">{quote.taxLabel} ({quote.taxRatePct}%) {quote.taxInclusive && "included"}</dt><dd className="tabular">{quote.tax}</dd></div>}
               <div className="flex items-baseline justify-between pt-2 text-lg font-bold"><dt>Total</dt><dd className="tabular"><span className="mr-2 text-xs font-normal text-ink3">{currency}</span>{quote.total}</dd></div>
             </dl>
           )}

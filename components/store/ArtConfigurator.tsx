@@ -27,13 +27,15 @@ function Step({ n, title, hint, children }: { n: number; title: string; hint?: s
 const dn = (n: number) => (n > 99 ? n - 100 : n);
 const pick = (on: boolean) => `rounded-xl border-2 p-3 text-left transition ${on ? "border-stone bg-mustard/15" : "border-line hover:border-ink3"}`;
 
-export function ArtConfigurator({ designs, config, prices, garmentPrices, currency, initialDesign, initialMode = "design" }: {
+export function ArtConfigurator({ designs, config, prices, garmentPrices, currency, tax, initialDesign, initialMode = "design" }: {
   designs: Design[];
   config: ArtConfig;
   /** price per placement in the shopper's currency (minor units); null = custom quote */
   prices: Record<ArtSize, number | null>;
   /** price of a garment we supply, shopper's currency; null = quote */
   garmentPrices: Record<Garment, number | null>;
+  /** shop tax settings */
+  tax: { ratePct: number; inclusive: boolean; label: string };
   currency: { code: string; exponent: number };
   initialDesign?: string;
   initialMode?: "design" | "upload";
@@ -70,6 +72,8 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
   const ready = complete && supplied;
   const selection = { designId: mode === "upload" ? UPLOAD_ID : designId, size, garment, places, supply, color: supply === "studio" ? color : undefined, upload: mode === "upload" ? upload?.url : undefined };
 
+  const taxAmt = total === null ? 0 : tax.ratePct <= 0 ? 0 : tax.inclusive ? Math.round(total - total / (1 + tax.ratePct / 100)) : Math.round((total * tax.ratePct) / 100);
+  const grand = total === null ? 0 : tax.inclusive ? total : total + taxAmt;
   const touch = () => setAdded(false);
   const chooseSize = (k: ArtSize) => {
     touch(); setSize(k);
@@ -231,13 +235,16 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
               )}
             </dd>
           </div>
-          <div className="flex justify-between gap-3"><dt className="text-ink2">Number of placements</dt><dd className="font-semibold tabular">{places.length}{total !== null && !quoteNeeded && ` × ${money(unit!)}`}</dd></div>
         </dl>
-        <div className="flex items-baseline justify-between border-t border-line pt-3">
-          <span className="font-bold">Estimated artwork subtotal</span>
-          <span className="text-xl font-bold tabular text-goldink">{quoteNeeded ? "Quote" : total === null ? "—" : money(total)}</span>
+        <div className="space-y-1.5 border-t border-line pt-3 text-sm">
+          <p className="font-bold">Price breakdown</p>
+          <div className="flex justify-between gap-3"><span className="text-ink2">Artwork ({places.length} × {unit !== null ? money(unit) : "—"})</span><span className="tabular">{unit !== null && places.length ? money(unit * places.length) : "—"}</span></div>
+          {supply === "studio" && garment && <div className="flex justify-between gap-3"><span className="text-ink2">{GARMENTS[garment].name} we supply{color ? ` (${color})` : ""}</span><span className="tabular">{fee === null ? "—" : fee === 0 ? "Included" : money(fee)}</span></div>}
+          <div className="flex justify-between gap-3 border-t border-line pt-1.5"><span className="font-semibold">Subtotal</span><span className="font-semibold tabular">{quoteNeeded ? "Quote" : total === null ? "—" : money(total)}</span></div>
+          {taxAmt > 0 && <div className="flex justify-between gap-3"><span className="text-ink2">{tax.label} ({tax.ratePct}%){tax.inclusive ? " included" : ""}</span><span className="tabular">{money(taxAmt)}</span></div>}
+          <div className="flex items-baseline justify-between gap-3 border-t-2 border-ink pt-2"><span className="font-bold">Total{tax.inclusive || taxAmt === 0 ? "" : ` with ${tax.label}`}</span><span className="text-xl font-bold tabular text-goldink">{quoteNeeded ? "Quote" : total === null ? "—" : money(grand)}</span></div>
         </div>
-        <p className="text-xs text-ink3">{supply === "studio" ? "The garment is included in the price." : "The garment is not included."} Tax and shipping, if any, are shown at checkout.{initialMode === "upload" ? "" : " All artwork is hand-painted, not printed."}</p>
+        <p className="text-xs text-ink3">{supply === "studio" ? "The garment is included in the price." : "The garment is not included."} Shipping, if any, is added at checkout.{initialMode === "upload" ? "" : " All artwork is hand-painted, not printed."}</p>
 
         {!ready && <p className="text-sm text-ink2">To continue, choose {missing}.</p>}
 

@@ -70,6 +70,7 @@ export default async function CustomArtAdmin() {
             ))}
           </div>
           <p className="text-xs text-ink3">Leave a price empty to make that size “custom quote”.</p>
+          <p className="text-xs text-ink3">Tax / VAT (rate, label, included or added on top) is set in <Link href="/admin/settings" className="underline">Settings → Tax</Link>. It is shown as its own line in the price breakdown.</p>
           <h3 className="mt-4 font-bold">Garment price when we supply it (prepaid, added once per garment)</h3>
           <div className="space-y-2">
             {GARMENT_KEYS.map((g) => (

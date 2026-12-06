@@ -52,6 +52,8 @@ export type Quote = {
   shippingFee: bigint;
   tax: bigint;
   taxInclusive: boolean;
+  taxLabel: string;
+  taxRatePct: number;
   total: bigint;
   needsShipping: boolean;
   freeShippingThreshold: bigint | null;
@@ -235,7 +237,7 @@ export async function quoteCart(input: {
 
   return {
     currency: cur, base, lines, subtotal, discount, discountLabel, codeApplied, discountError, shippingOptions, shippingId: selected?.id,
-    shippingFee, tax, taxInclusive: settings.tax.inclusive, total, needsShipping, freeShippingThreshold, errors,
+    shippingFee, tax, taxInclusive: settings.tax.inclusive, taxLabel: settings.tax.label, taxRatePct: settings.tax.ratePct, total, needsShipping, freeShippingThreshold, errors,
   };
 }
 
