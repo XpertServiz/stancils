@@ -244,7 +244,7 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
           {taxAmt > 0 && <div className="flex justify-between gap-3"><span className="text-ink2">{tax.label} ({tax.ratePct}%){tax.inclusive ? " included" : ""}</span><span className="tabular">{money(taxAmt)}</span></div>}
           <div className="flex items-baseline justify-between gap-3 border-t-2 border-ink pt-2"><span className="font-bold">Total{tax.inclusive || taxAmt === 0 ? "" : ` with ${tax.label}`}</span><span className="text-xl font-bold tabular text-goldink">{quoteNeeded ? "Quote" : total === null ? "—" : money(grand)}</span></div>
         </div>
-        <p className="text-xs text-ink3">{supply === "studio" ? "The garment is included in the price." : "The garment is not included."} Shipping, if any, is added at checkout.{initialMode === "upload" ? "" : " All artwork is hand-painted, not printed."}</p>
+        <p className="text-xs text-ink3">{supply === "studio" ? "The garment is included in the price." : "The garment is not included."} Shipping and US sales tax (by delivery state) are added at checkout.{initialMode === "upload" ? "" : " All artwork is hand-painted, not printed."}</p>
 
         {!ready && <p className="text-sm text-ink2">To continue, choose {missing}.</p>}
 

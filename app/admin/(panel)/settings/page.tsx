@@ -1,3 +1,4 @@
+import { US_STATES } from "@/lib/us-tax";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/auth";
 import { bankReady, getSettings, getCurrencies } from "@/lib/settings";
@@ -190,6 +191,17 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <Field label="Rate %"><input name="taxRate" type="number" step="0.01" defaultValue={s.tax.ratePct} className="input" /></Field>
               <Field label="Label"><input name="taxLabel" defaultValue={s.tax.label} className="input" /></Field>
               <label className="flex items-center gap-2 pt-6 text-sm"><input type="checkbox" name="taxInclusive" defaultChecked={s.tax.inclusive} />Prices include tax</label>
+            </div>
+            <p className="mt-1 text-xs text-ink3">This general rate (VAT/GST) applies to every country except the US while US sales tax below is on.</p>
+            <div className="mt-5 border-t border-line pt-4">
+              <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="usEnabled" defaultChecked={s.tax.usSalesTax.enabled} />Charge US sales tax by delivery state</label>
+              <p className="mt-1 text-xs text-ink3">Added on top of the price at checkout, shown as its own line. These are state base rates; local (county/city) tax is not included. Confirm with your accountant which states you must collect in, and set the others to 0.</p>
+              <div className="mt-3 max-w-xs"><Field label="Label"><input name="usLabel" defaultValue={s.tax.usSalesTax.label} className="input" /></Field></div>
+              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 lg:grid-cols-4">
+                {US_STATES.map((st) => (
+                  <label key={st.code} className="flex items-center justify-between gap-2 text-sm"><span>{st.name}</span><input name={`us_${st.code}`} type="number" step="0.001" min="0" max="20" defaultValue={s.tax.usSalesTax.rates[st.code] ?? 0} className="input !w-20 !py-1" aria-label={`${st.name} sales tax %`} /></label>
+                ))}
+              </div>
             </div>
           </Panel>
           <Panel title="Orders & units">

@@ -2,6 +2,7 @@ import { cache } from "react";
 import { db } from "./db";
 import { clearMemo, memo } from "./memo";
 import type { CurrencyInfo } from "./money";
+import { US_STATE_RATES } from "./us-tax";
 
 export const DEFAULT_SETTINGS = {
   business: {
@@ -33,7 +34,11 @@ export const DEFAULT_SETTINGS = {
   },
   splash: { enabled: true, style: "naqsh" as "naqsh" | "cube" | "laser" | "layers" | "spray" },
   announcement: { enabled: true, text: "Your ideas, made real" },
-  tax: { ratePct: 0, inclusive: true, label: "Tax" },
+  tax: {
+    ratePct: 0, inclusive: true, label: "Tax",
+    // US sales tax is worked out from the delivery state and always added on top of the price.
+    usSalesTax: { enabled: true, label: "Sales tax", rates: US_STATE_RATES as Record<string, number> },
+  },
   payments: {
     demoCard: true,
     bankTransfer: true,

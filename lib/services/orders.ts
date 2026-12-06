@@ -9,6 +9,7 @@ import { moveVariant, moveMaterial } from "./inventory";
 import { sendOrderEmail } from "../email";
 import { getLiveSales, saleDiscount } from "../sales";
 import { deleteUpload } from "../storage";
+import { stateCode } from "../us-tax";
 import { GARMENTS, SIZE_NAMES, artKey, isArtCollection, isTeeCollection, needsQuote, placeList, supplyOf, supplyText, type ArtSelection } from "../cyber-art";
 import { checkSelection, getArtConfig, listDesigns, quoteMatches, quoteUsed, readQuote } from "./cyber-art";
 
@@ -75,6 +76,7 @@ export async function quoteCart(input: {
   discountCode?: string | null;
   shippingId?: string | null;
   email?: string | null;
+  state?: string | null;
   businessDiscountPct?: number;
 }): Promise<Quote> {
   const { list, base: baseRow } = await getCurrencies();
@@ -230,14 +232,15 @@ export async function quoteCart(input: {
   const shippingFee = selected?.price ?? 0n;
 
   // tax
-  const rate = settings.tax.ratePct / 100;
+  const mode = taxMode(settings, input.country, input.state);
+  const rate = mode.ratePct / 100;
   const taxable = subtotal - discount;
-  const tax = rate > 0 ? (settings.tax.inclusive ? BigInt(Math.round(Number(taxable) - Number(taxable) / (1 + rate))) : BigInt(Math.round(Number(taxable) * rate))) : 0n;
-  const total = taxable + shippingFee + (settings.tax.inclusive ? 0n : tax);
+  const tax = rate > 0 ? (mode.inclusive ? BigInt(Math.round(Number(taxable) - Number(taxable) / (1 + rate))) : BigInt(Math.round(Number(taxable) * rate))) : 0n;
+  const total = taxable + shippingFee + (mode.inclusive ? 0n : tax);
 
   return {
     currency: cur, base, lines, subtotal, discount, discountLabel, codeApplied, discountError, shippingOptions, shippingId: selected?.id,
-    shippingFee, tax, taxInclusive: settings.tax.inclusive, taxLabel: settings.tax.label, taxRatePct: settings.tax.ratePct, total, needsShipping, freeShippingThreshold, errors,
+    shippingFee, tax, taxInclusive: mode.inclusive, taxLabel: mode.label, taxRatePct: mode.ratePct, total, needsShipping, freeShippingThreshold, errors,
   };
 }
 
@@ -273,7 +276,7 @@ export async function placeOrder(input: PlaceOrderInput) {
   if (existing) return existing;
 
   const q = await quoteCart({
-    lines: input.lines, currency: input.currency, country: input.address.country, discountCode: input.discountCode,
+    lines: input.lines, currency: input.currency, country: input.address.country, state: input.address.state, discountCode: input.discountCode,
     shippingId: input.shippingId, email: input.email, businessDiscountPct: input.businessDiscountPct,
   });
   if (q.lines.length === 0) throw new Error("Your cart is empty.");
@@ -409,7 +412,7 @@ async function recordPayment(tx: Tx, orderId: string, p: { provider: string; pro
     const code = REVENUE[it.kind] ?? ACC.SALES_STENCILS;
     revByCode.set(code, (revByCode.get(code) ?? 0n) + toBase(it.total));
   }
-  if (settings.tax.inclusive && taxBase > 0n) {
+  if (taxMode(settings, order.country, ((order.shipping ?? {}) as { state?: string }).state).inclusive && taxBase > 0n) {
     // carve tax out of the largest revenue bucket
     const [code, amt] = [...revByCode.entries()].sort((a, b) => Number(b[1] - a[1]))[0];
     revByCode.set(code, amt - taxBase);
@@ -605,4 +608,17 @@ export async function removeCustomerArtwork(orderId: string) {
     return (await deleteUpload(m[2])) ? `Customer artwork (${m[1]}): removed after delivery` : part;
   }));
   await db.order.update({ where: { id: orderId }, data: { notes: parts.join(" | ") } });
+}
+
+/**
+ * Which tax applies to a delivery address. US addresses use the state's sales tax (added on top); everything else
+ * uses the general rate from Settings (included in or added to the price as the owner chose).
+ */
+export function taxMode(settings: Awaited<ReturnType<typeof getSettings>>, country: string, state?: string | null): { ratePct: number; inclusive: boolean; label: string } {
+  const us = settings.tax.usSalesTax;
+  if (country === "US" && us?.enabled) {
+    const code = stateCode(state);
+    return { ratePct: code ? Number(us.rates?.[code] ?? 0) : 0, inclusive: false, label: code ? `${code} ${us.label || "Sales tax"}` : us.label || "Sales tax" };
+  }
+  return { ratePct: settings.tax.ratePct, inclusive: settings.tax.inclusive, label: settings.tax.label };
 }

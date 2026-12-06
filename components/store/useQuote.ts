@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { QuoteJson } from "@/lib/quote-json";
 import { lineKey, useCart, type CartLine } from "./CartContext";
 
-export function useQuote(lines: CartLine[], extra: { discountCode?: string | null; shippingId?: string | null; country?: string; email?: string | null } = {}, enabled = true) {
+export function useQuote(lines: CartLine[], extra: { discountCode?: string | null; shippingId?: string | null; country?: string; state?: string | null; email?: string | null } = {}, enabled = true) {
   const [quote, setQuote] = useState<QuoteJson | null>(null);
   const [loading, setLoading] = useState(false);
   const { prune } = useCart();

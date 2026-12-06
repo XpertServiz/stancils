@@ -8,6 +8,7 @@ import { Thumb } from "./Thumb";
 import { checkout, methodsFor } from "@/app/actions/checkout";
 import type { Method } from "@/lib/payments";
 import type { BankAccount } from "@/lib/settings";
+import { US_STATES } from "@/lib/us-tax";
 import { BankDetailsCard } from "./BankDetailsCard";
 import { NOTE_KEY } from "./CartPage";
 
@@ -32,6 +33,7 @@ const Radio = ({ on, children }: { on: boolean; children: React.ReactNode }) => 
 export function CheckoutForm({ currency, defaultCountry, countries, initialMethods, customer, banks, bankInstructions }: Props) {
   const { lines, clear, ready } = useCart();
   const [country, setCountry] = useState(defaultCountry);
+  const [state, setState] = useState("");
   const [methods, setMethods] = useState(initialMethods);
   const [method, setMethod] = useState(initialMethods[0]?.id);
   const [shippingId, setShippingId] = useState<string | null>(null);
@@ -41,7 +43,7 @@ export function CheckoutForm({ currency, defaultCountry, countries, initialMetho
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const idem = useMemo(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now() + Math.random())), []);
-  const { quote, loading } = useQuote(lines, { country, shippingId, discountCode: code, email: email.includes("@") ? email : null });
+  const { quote, loading } = useQuote(lines, { country, state: state || null, shippingId, discountCode: code, email: email.includes("@") ? email : null });
   const [first, ...rest] = (customer?.name ?? "").split(" ");
 
   useEffect(() => {
@@ -95,7 +97,7 @@ export function CheckoutForm({ currency, defaultCountry, countries, initialMetho
 
         <Section title={quote?.needsShipping === false ? "Billing details" : "Delivery"}>
           <label><span className="sr-only">Country/Region</span>
-            <select className="select" value={country} onChange={(e) => setCountry(e.target.value)} autoComplete="country" aria-label="Country/Region">
+            <select className="select" value={country} onChange={(e) => { setCountry(e.target.value); setState(""); }} autoComplete="country" aria-label="Country/Region">
               {countries.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
             </select>
           </label>
@@ -107,7 +109,14 @@ export function CheckoutForm({ currency, defaultCountry, countries, initialMetho
           <input name="line2" placeholder="Apartment, suite, etc. (optional)" aria-label="Apartment, suite, etc." className="input" autoComplete="address-line2" />
           <div className="grid gap-3 sm:grid-cols-3">
             <input name="city" required placeholder="City" aria-label="City" className="input" autoComplete="address-level2" />
-            <input name="state" placeholder="State / Province" aria-label="State or province" className="input" autoComplete="address-level1" />
+            {country === "US" ? (
+              <select name="state" required value={state} onChange={(e) => setState(e.target.value)} aria-label="State" className="select" autoComplete="address-level1">
+                <option value="">State</option>
+                {US_STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
+              </select>
+            ) : (
+              <input name="state" value={state} onChange={(e) => setState(e.target.value)} placeholder="State / Province" aria-label="State or province" className="input" autoComplete="address-level1" />
+            )}
             <input name="postcode" placeholder="Postal code" aria-label="Postal code" className="input" autoComplete="postal-code" />
           </div>
           <input name="phone" type="tel" placeholder={method === "cod" ? "Phone (required)" : "Phone"} aria-label="Phone" className="input" defaultValue={customer?.phone} autoComplete="tel" required={method === "cod"} />

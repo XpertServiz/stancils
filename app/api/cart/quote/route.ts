@@ -11,6 +11,7 @@ const Body = z.object({
   discountCode: z.string().max(40).optional().nullable(),
   shippingId: z.string().optional().nullable(),
   country: z.string().length(2).optional(),
+  state: z.string().max(60).optional().nullable(),
   email: z.string().optional().nullable(),
 });
 
@@ -26,6 +27,7 @@ export async function POST(req: Request) {
     country: parsed.data.country ?? (await getCountry()),
     discountCode: parsed.data.discountCode,
     shippingId: parsed.data.shippingId,
+    state: parsed.data.state,
     email: parsed.data.email ?? customer?.email,
     businessDiscountPct: biz,
   });

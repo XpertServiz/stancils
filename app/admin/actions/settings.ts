@@ -8,6 +8,7 @@ import { getSettings, setSetting, type BankAccount } from "@/lib/settings";
 import { randomBytes } from "crypto";
 import { parseMajor } from "@/lib/money";
 import { refreshFxRates } from "@/lib/fx";
+import { US_STATES } from "@/lib/us-tax";
 
 type R = { ok: boolean; msg: string } | null;
 const done = (msg: string): R => { clearMemo(); revalidatePath("/", "layout"); return { ok: true, msg }; };
@@ -16,7 +17,15 @@ export async function saveBusiness(_: R, fd: FormData): Promise<R> {
   const s = await requirePermission("settings.manage");
   const keys = ["name", "tagline", "email", "phone", "whatsapp", "address", "country", "timezone", "instagram", "pinterest", "facebook", "youtube"];
   await setSetting("business", Object.fromEntries(keys.map((k) => [k, String(fd.get(k) ?? "")])));
-  await setSetting("tax", { ratePct: Number(fd.get("taxRate")) || 0, inclusive: fd.get("taxInclusive") === "on", label: String(fd.get("taxLabel") || "Tax") });
+  const rates: Record<string, number> = {};
+  for (const st of US_STATES) {
+    const v = Number(String(fd.get(`us_${st.code}`) ?? "").replace(",", "."));
+    rates[st.code] = Number.isFinite(v) && v >= 0 && v <= 20 ? v : 0;
+  }
+  await setSetting("tax", {
+    ratePct: Number(fd.get("taxRate")) || 0, inclusive: fd.get("taxInclusive") === "on", label: String(fd.get("taxLabel") || "Tax"),
+    usSalesTax: { enabled: fd.get("usEnabled") === "on", label: String(fd.get("usLabel") || "Sales tax").slice(0, 40), rates },
+  });
   await setSetting("orders", { expiryHours: Number(fd.get("expiryHours")) || 24 });
   await setSetting("units", { defaultUnit: String(fd.get("defaultUnit") || "cm"), inchCountries: String(fd.get("inchCountries") || "US").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean) });
   await audit(s.id, "settings.business", "settings", "business");
