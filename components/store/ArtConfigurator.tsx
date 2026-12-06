@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useState } from "react";
-import { requestArtQuote, uploadArtwork } from "@/app/actions/custom-art";
+import { useState } from "react";
+import { uploadArtwork } from "@/app/actions/custom-art";
 import { compressImage } from "@/components/admin/compress";
 import { GARMENTS, GARMENT_COLORS, GARMENT_KEYS, SIZE_KEYS, SIZE_NAMES, UPLOAD_ID, UPLOAD_MIN_PX, needsQuote, placesFor, unsuitable, type ArtConfig, type ArtSize, type Garment, type GarmentColor, type Supply } from "@/lib/cyber-art";
 import { formatMoney } from "@/lib/money";
@@ -54,7 +54,6 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
   const [uploading, setUploading] = useState(false);
   const [search, setSearch] = useState("");
   const [added, setAdded] = useState(false);
-  const [quoteState, sendQuote, sending] = useActionState(requestArtQuote, null);
 
   const money = (m: number) => formatMoney(m, currency.code, currency.exponent);
   const chosenFromShop = mode === "design" && Boolean(designs.find((d) => d.slug === initialDesign));
@@ -257,23 +256,7 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
           </div>
         )}
 
-        {quoteNeeded && mode === "upload" && <p className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm" role="alert">That size doesn't fit the highlighted placement. Choose a smaller size or remove that placement to continue to checkout.</p>}
-
-        {quoteNeeded && mode !== "upload" && (quoteState?.ok ? (
-          <p className="rounded-lg bg-mint/15 p-3 text-sm" role="status">{quoteState.msg}</p>
-        ) : (
-          <form action={sendQuote} className="space-y-2">
-            <p className="text-sm font-semibold">This one needs a quote before payment. Nothing is charged now.</p>
-            <input type="hidden" name="selection" value={JSON.stringify(selection)} />
-            <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
-            <input name="name" required placeholder="Your name" aria-label="Your name" className="input" />
-            <input name="email" type="email" required placeholder="Email" aria-label="Email" className="input" />
-            <input name="phone" placeholder="Phone (optional)" aria-label="Phone" className="input" />
-            <textarea name="note" rows={3} maxLength={1000} placeholder="Anything we should know? (optional)" aria-label="Note" className="textarea" />
-            <button className="btn btn-primary w-full" disabled={sending}>{sending ? "Sending…" : "Request a quote"}</button>
-            {quoteState && !quoteState.ok && <p className="text-sm text-danger" role="alert">{quoteState.msg}</p>}
-          </form>
-        ))}
+        {quoteNeeded && <p className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm" role="alert">That size doesn't fit the highlighted placement. Choose a smaller size or remove that placement to continue to checkout.</p>}
       </aside>
     </div>
   );
