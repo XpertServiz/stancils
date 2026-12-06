@@ -247,7 +247,9 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
           </div>
         )}
 
-        {quoteNeeded && (quoteState?.ok ? (
+        {quoteNeeded && mode === "upload" && <p className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm" role="alert">That size doesn't fit the highlighted placement. Choose a smaller size or remove that placement to continue to checkout.</p>}
+
+        {quoteNeeded && mode !== "upload" && (quoteState?.ok ? (
           <p className="rounded-lg bg-mint/15 p-3 text-sm" role="status">{quoteState.msg}</p>
         ) : (
           <form action={sendQuote} className="space-y-2">
