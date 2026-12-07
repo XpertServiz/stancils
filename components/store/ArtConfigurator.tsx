@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { uploadArtwork } from "@/app/actions/custom-art";
-import { US_STATES } from "@/lib/us-tax";
 import { compressImage } from "@/components/admin/compress";
 import { GARMENTS, GARMENT_COLORS, GARMENT_KEYS, SIZE_KEYS, SIZE_NAMES, UPLOAD_ID, UPLOAD_MIN_PX, needsQuote, placesFor, unsuitable, type ArtConfig, type ArtSize, type Garment, type GarmentColor, type Supply } from "@/lib/cyber-art";
 import { formatMoney } from "@/lib/money";
@@ -72,11 +71,9 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
   const ready = complete && supplied;
   const selection = { designId: mode === "upload" ? UPLOAD_ID : designId, size, garment, places, supply, color: supply === "studio" ? color : undefined, upload: mode === "upload" ? upload?.url : undefined };
 
-  const [usState, setUsState] = useState("");
-  const useUs = tax.us.enabled && Boolean(usState);
-  const taxPct = useUs ? tax.us.rates[usState] ?? 0 : tax.us.enabled ? 0 : tax.ratePct;
-  const taxIncl = useUs || tax.us.enabled ? false : tax.inclusive;
-  const taxName = useUs ? `${usState} ${tax.us.label}` : tax.us.enabled ? tax.us.label : tax.label;
+  const taxPct = tax.ratePct;
+  const taxIncl = tax.inclusive;
+  const taxName = tax.label;
   const taxAmt = total === null ? 0 : taxPct <= 0 ? 0 : taxIncl ? Math.round(total - total / (1 + taxPct / 100)) : Math.round((total * taxPct) / 100);
   const grand = total === null ? 0 : taxIncl ? total : total + taxAmt;
   const touch = () => setAdded(false);
@@ -183,8 +180,8 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
           </div>
           <div className="mt-4 space-y-3 border-t border-line pt-4">
             <p className="text-sm font-semibold">Who supplies the garment?</p>
-            <label className="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" checked={supply === "self"} onChange={() => chooseSupply("self")} className="mt-1" /><span>I will supply the garment, and I understand its suitability is confirmed before painting starts.</span></label>
-            <label className="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" checked={supply === "studio"} onChange={() => chooseSupply("studio")} className="mt-1" /><span>You will supply the garment, and I understand its suitability is confirmed before painting starts.</span></label>
+            <label className="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" checked={supply === "self"} onChange={() => chooseSupply("self")} className="mt-1" /><span>Customer will supply the garment, and I understand its suitability is confirmed before painting starts.</span></label>
+            <label className="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" checked={supply === "studio"} onChange={() => chooseSupply("studio")} className="mt-1" /><span>Store will supply the garment, and I understand its suitability is confirmed before painting starts.</span></label>
             {supply === "studio" && (
               <div role="radiogroup" aria-label="Garment colour" className="flex flex-wrap items-center gap-2 pl-6">
                 <span className="text-sm text-ink2">Colour (choose one):</span>
@@ -246,17 +243,10 @@ export function ArtConfigurator({ designs, config, prices, garmentPrices, curren
           <div className="flex justify-between gap-3"><span className="text-ink2">Artwork ({places.length} × {unit !== null ? money(unit) : "—"})</span><span className="tabular">{unit !== null && places.length ? money(unit * places.length) : "—"}</span></div>
           {supply === "studio" && garment && <div className="flex justify-between gap-3"><span className="text-ink2">{GARMENTS[garment].name} we supply{color ? ` (${color})` : ""}</span><span className="tabular">{fee === null ? "—" : fee === 0 ? "Included" : money(fee)}</span></div>}
           <div className="flex justify-between gap-3 border-t border-line pt-1.5"><span className="font-semibold">Subtotal</span><span className="font-semibold tabular">{quoteNeeded ? "Quote" : total === null ? "—" : money(total)}</span></div>
-          {tax.us.enabled && (
-            <label className="flex items-center justify-between gap-3"><span className="text-ink2">US delivery state</span>
-              <select value={usState} onChange={(e) => setUsState(e.target.value)} aria-label="US delivery state for tax" className="select !w-40 !py-1 text-sm"><option value="">Not in the US</option>{US_STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
-            </label>
-          )}
-          {taxAmt > 0
-            ? <div className="flex justify-between gap-3"><span className="text-ink2">{taxName} ({taxPct}%){taxIncl ? " included" : ""}</span><span className="tabular">{money(taxAmt)}</span></div>
-            : <div className="flex justify-between gap-3"><span className="text-ink2">{taxName}</span><span className="tabular text-ink3">{useUs ? "None for this state" : tax.us.enabled ? "Choose a state" : "None"}</span></div>}
-          <div className="flex items-baseline justify-between gap-3 border-t-2 border-ink pt-2"><span className="font-bold">Total{taxIncl || taxAmt === 0 ? "" : ` with ${taxName}`}</span><span className="text-xl font-bold tabular text-goldink">{quoteNeeded ? "Quote" : total === null ? "—" : money(grand)}</span></div>
+          {taxAmt > 0 && <div className="flex justify-between gap-3"><span className="text-ink2">{taxName}{taxIncl ? " (included)" : ""}</span><span className="tabular">{money(taxAmt)}</span></div>}
+          <div className="flex items-baseline justify-between gap-3 border-t-2 border-ink pt-2"><span className="font-bold">Total{taxIncl || taxAmt === 0 ? "" : ` with ${taxName.toLowerCase()}`}</span><span className="text-xl font-bold tabular text-goldink">{quoteNeeded ? "Quote" : total === null ? "—" : money(grand)}</span></div>
         </div>
-        <p className="text-xs text-ink3">{supply === "studio" ? "The garment is included in the price." : "The garment is not included."} Shipping and US sales tax (by delivery state) are added at checkout.{initialMode === "upload" ? "" : " All artwork is hand-painted, not printed."}</p>
+        <p className="text-xs text-ink3">{supply === "studio" ? "The garment is included in the price." : "The garment is not included."} Shipping is added at checkout.{initialMode === "upload" ? "" : " All artwork is hand-painted, not printed."}</p>
 
         {!ready && <p className="text-sm text-ink2">To continue, choose {missing}.</p>}
 
